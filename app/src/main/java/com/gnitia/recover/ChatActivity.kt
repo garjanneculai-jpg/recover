@@ -202,12 +202,22 @@ class ChatActivity : Base() {
         }
         if (m.group && !m.mine) b.addView(ui.text(m.sender, 12f, 800, G.BLUE))
         val db = Db.get(this)
-        if (m.image != null && File(m.image).exists()) b.addView(image(m.image))
+        val files = m.image?.split("|")?.filter { File(it).exists() }.orEmpty()
+        if (files.isNotEmpty()) files.forEach { f ->
+            // MMS: poate fi și video sau audio
+            val kind = when (f.substringAfterLast('.').lowercase()) {
+                "mp4", "3gp", "3gpp", "webm", "mkv" -> "video"
+                "mp3", "amr", "aac", "m4a", "ogg", "opus", "wav" -> "audio"
+                else -> "image"
+            }
+            if (kind == "audio") b.addView(ui.pill("▶  " + t(R.string.listen)) { Player.toggle(this, f) })
+            else b.addView(image(f, kind))
+        }
         else if (m.text.length < 40 && photoRx.containsMatchIn(m.text)) {
             // Poza primită în același moment, salvată din dosarul aplicației.
             db.near(pkg, m.ts, "image")?.takeIf { File(it.path).exists() }?.let { b.addView(image(it.path)) }
         }
-        b.addView(ui.text(Show.text(this, m.text), 15f, 500, if (m.text == Db.UNKNOWN) G.MUTE else G.INK).apply { maxWidth = maxW })
+        if (m.text.isNotEmpty() || files.isEmpty()) b.addView(ui.text(Show.text(this, m.text), 15f, 500, if (m.text == Db.UNKNOWN) G.MUTE else G.INK).apply { maxWidth = maxW })
         // Mesaj vocal: îl legăm de fișierul salvat în același moment.
         if (m.text.length < 40 && voiceRx.containsMatchIn(m.text)) {
             db.near(pkg, m.ts, "voice")?.takeIf { File(it.path).exists() }?.let { v ->

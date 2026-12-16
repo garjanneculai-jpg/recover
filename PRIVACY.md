@@ -1,8 +1,8 @@
 # Politica de confidențialitate — Gnitia Recover
 
-*Ultima actualizare: 16 decembrie 2026 · Versiunea 3*
+*Ultima actualizare: 16 decembrie 2026 · Versiunea 4*
 
-> Versiunea originală este cea în limba română; traducerea în engleză se află în `PRIVACY.en.md`. În caz de diferențe, prevalează versiunea română.
+> Versiunea originală este cea în limba română; traducerile (engleză, franceză, italiană, germană, spaniolă, arabă, rusă) se află în fișierele `PRIVACY.<limbă>.md`. În caz de diferențe, prevalează versiunea română.
 
 ## Pe scurt
 - **Gnitia nu primește, nu vede și nu păstrează niciun fel de date.** Totul rămâne pe telefonul tău.
@@ -24,7 +24,8 @@ Doar dacă activezi funcțiile respective și doar pentru aplicațiile pe care l
 | Copii ale pozelor, video-urilor, mesajelor vocale, documentelor și statusurilor | dosarele media ale WhatsApp, WhatsApp Business, Telegram, Viber de pe telefonul tău | ca să le păstrezi chiar dacă originalul este șters |
 | Copii ale fișierelor din **dosarele suplimentare** alese de tine | dosarele respective de pe telefon | ca să le păstrezi chiar dacă originalul este șters |
 | **Istoricul tuturor notificărilor** (titlu, text, oră, aplicație) — *oprit implicit* | toate notificările primite pe telefon, de la orice aplicație | ca să poți citi o notificare închisă din greșeală |
-| **SMS-urile** (număr, text, dată, primit/trimis) — *oprit implicit* | aplicația de mesaje a telefonului tău | ca să ai o copie de siguranță a lor |
+| **SMS-urile și MMS-urile** (număr, text, dată, primit/trimis; pentru MMS și pozele / video / audio atașate) — *oprit implicit* | baza de mesaje a telefonului tău | ca să ai o copie de siguranță a lor și să le poți pune înapoi în telefon |
+| SMS-urile primite **doar cât timp** Gnitia Recover este aplicația de mesaje implicită (în timpul restaurării) | rețeaua mobilă, prin Android | ca să nu se piardă: sunt scrise în baza de mesaje a telefonului și în copie |
 | **Istoricul de apeluri** (număr, numele salvat de telefon, dată, durată, tip) — *oprit implicit* | jurnalul de apeluri al telefonului | idem; numele apar și lângă SMS-uri, fără acces la agendă |
 | Mesajele pe care le trimiți cu **Răspunde** din aplicație | tu | ca să apară în conversație |
 | Cuvintele cheie, conversațiile fixate / blocate / excluse, aplicațiile cu notificări ascunse | tu | funcționarea acestor opțiuni |
@@ -41,6 +42,7 @@ Aplicația **nu citește** conversațiile din interiorul altor aplicații, nu ac
 - **Ignorarea optimizării bateriei** (opțional) — ca Android să nu oprească aplicația.
 - **Serviciu în prim-plan** (opțional, oprit implicit) — o notificare permanentă care ține aplicația pornită.
 - **Citirea SMS-urilor și a jurnalului de apeluri** (opțional, cerute doar când pornești copia lor) și **scrierea jurnalului de apeluri** (doar când alegi să restaurezi apelurile).
+- **Rolul de aplicație de mesaje implicită** și **primirea SMS / MMS** (doar dacă pornești restaurarea SMS-urilor și accepți) — singura cale prin care Android permite scrierea mesajelor înapoi în telefon. Aplicația **nu are permisiunea de a trimite SMS-uri**. Rolul îl poți lua înapoi oricând alegând altă aplicație de mesaje în Setările telefonului.
 - **Pornire după repornirea telefonului** — doar pentru a reprograma verificările locale și widgetul.
 - **Răspuns la notificări** — folosește butonul „Răspunde” pe care aplicația de mesagerie îl pune în propria notificare; nu are acces la contul tău.
 
@@ -83,7 +85,7 @@ www.gnitia.com
 Gnitia Recover works **entirely offline**: it has no Internet permission, no ads, no analytics, no accounts.
 It stores, **only on your phone**, copies of the notifications (sender, chat name, text, time, attached images) of the apps
 you select, and optionally copies of received media files. The developer receives no data at all.
-Optional features (off unless you turn them on): a history of all notifications, extra watched folders, automatic backups
+Optional features (off unless you turn them on): a history of all notifications, extra watched folders, SMS/MMS and call-log backup and restore (restoring SMS makes the app the default messaging app only temporarily; it never sends SMS), automatic backups
 (optionally AES-256 encrypted), a home-screen widget and a keep-alive notification.
 Delete everything at any time from Settings, or by uninstalling the app. For personal use only, on your own device, age 16+.
-The full English text is in `PRIVACY.en.md`; the Romanian version prevails.
+The full English text is in `PRIVACY.en.md` (also available in French, Italian, German, Spanish, Arabic and Russian); the Romanian version prevails.

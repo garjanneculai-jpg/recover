@@ -29,7 +29,9 @@ data class Stats(
 )
 
 /** Un SMS copiat din telefon. type: 1 = primit, 2 = trimis (ca în Android). */
-data class Sms(val id: Long, val address: String, val body: String, val ts: Long, val type: Int)
+data class Sms(val id: Long, val address: String, val body: String, val ts: Long, val type: Int,
+               /** MMS: fișierele atașate, separate prin „|” (null = SMS simplu). */
+               val media: String? = null)
 
 /** Un apel copiat din jurnalul telefonului. type: ca CallLog.Calls.TYPE (1 primit, 2 efectuat, 3 pierdut…). */
 data class Call(val id: Long, val number: String, val name: String, val ts: Long, val duration: Long, val type: Int)
@@ -43,7 +45,7 @@ data class Media(
 )
 
 /** Baza de date locală (rămâne doar pe telefon). */
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 4) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 5) {
 
     init { setWriteAheadLoggingEnabled(true) }
 
@@ -78,7 +80,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
 
     private fun createPhone(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE IF NOT EXISTS sms(id INTEGER PRIMARY KEY AUTOINCREMENT, address TEXT NOT NULL,
-            body TEXT NOT NULL, ts INTEGER NOT NULL, type INTEGER NOT NULL, UNIQUE(address, ts, type, body))""")
+            body TEXT NOT NULL, ts INTEGER NOT NULL, type INTEGER NOT NULL, media TEXT, UNIQUE(address, ts, type, body))""")
         db.execSQL("CREATE INDEX IF NOT EXISTS sms_a ON sms(address, ts)")
         db.execSQL("""CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT NOT NULL,
             name TEXT NOT NULL, ts INTEGER NOT NULL, duration INTEGER NOT NULL, type INTEGER NOT NULL, UNIQUE(number, ts, type))""")
@@ -103,6 +105,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
         }
         if (oldVersion < 3) createNotif(db)
         if (oldVersion < 4) createPhone(db)
+        else if (oldVersion < 5) db.execSQL("ALTER TABLE sms ADD COLUMN media TEXT")
     }
 
     // ---------------- Mesaje ----------------
@@ -322,6 +325,17 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
                 if (fixed != path) w.update(t, ContentValues().apply { put(col, fixed) }, "id=?", arrayOf(id.toString()))
             }
         }
+        // MMS: mai multe căi, separate prin „|”
+        val rows = ArrayList<Pair<Long, String>>()
+        w.rawQuery("SELECT id, media FROM sms WHERE media IS NOT NULL", null).use {
+            while (it.moveToNext()) rows.add(it.getLong(0) to it.getString(1))
+        }
+        for ((id, joined) in rows) {
+            val fixed = joined.split("|").joinToString("|") { p ->
+                val i = p.indexOf("/media/"); if (i < 0) p else filesDir + p.substring(i)
+            }
+            if (fixed != joined) w.update("sms", ContentValues().apply { put("media", fixed) }, "id=?", arrayOf(id.toString()))
+        }
     }
 
     fun removeMedia(id: Long) { writableDatabase.delete("media", "id=?", arrayOf(id.toString())) }
@@ -358,7 +372,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
     fun putSms(list: List<Sms>): Int = bulk { w ->
         list.count { m ->
             w.insertWithOnConflict("sms", null, ContentValues().apply {
-                put("address", m.address); put("body", m.body); put("ts", m.ts); put("type", m.type)
+                put("address", m.address); put("body", m.body); put("ts", m.ts); put("type", m.type); put("media", m.media)
             }, SQLiteDatabase.CONFLICT_IGNORE) > 0
         }
     }
@@ -394,7 +408,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
     fun smsThreads(query: String = ""): List<SmsThread> {
         val names = names()
         val all = readableDatabase.rawQuery("""SELECT address, MAX(ts) AS last, COUNT(*),
-            (SELECT body FROM sms s2 WHERE s2.address=sms.address ORDER BY ts DESC LIMIT 1)
+            (SELECT CASE WHEN body='' AND media IS NOT NULL THEN '📷' ELSE body END FROM sms s2 WHERE s2.address=sms.address ORDER BY ts DESC LIMIT 1)
             FROM sms GROUP BY address ORDER BY last DESC""", null).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -413,16 +427,22 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
 
     /** SMS-urile unei conversații, ca mesaje obișnuite (pentru ecranul de conversație și export). */
     fun smsAsMsgs(address: String, limit: Int = 2000): List<Msg> =
-        readableDatabase.rawQuery("""SELECT * FROM (SELECT id, address, body, ts, type FROM sms WHERE address=?
+        readableDatabase.rawQuery("""SELECT * FROM (SELECT id, address, body, ts, type, media FROM sms WHERE address=?
             ORDER BY ts DESC LIMIT $limit) ORDER BY ts""", arrayOf(address)).use { c ->
             buildList {
                 while (c.moveToNext()) {
                     val mine = c.getInt(4) != 1
                     add(Msg(c.getLong(0), SMS, address, if (mine) Show.ME else address, c.getString(2), c.getLong(3),
-                        false, 0, null, false, mine))
+                        false, 0, c.getString(5), false, mine))
                 }
             }
         }
+
+    /** Toată copia SMS / MMS, pentru restaurarea în telefon. */
+    fun allSms(): List<Sms> = readableDatabase.rawQuery("SELECT id, address, body, ts, type, media FROM sms ORDER BY ts", null)
+        .use { c -> buildList { while (c.moveToNext()) add(Sms(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getInt(4), c.getString(5))) } }
+
+    fun mmsCount() = readableDatabase.rawQuery("SELECT COUNT(*) FROM sms WHERE media IS NOT NULL", null).use { it.moveToFirst(); it.getInt(0) }
 
     fun deleteSmsThread(address: String) { writableDatabase.delete("sms", "address=?", arrayOf(address)) }
     fun deleteSms(id: Long) { writableDatabase.delete("sms", "id=?", arrayOf(id.toString())) }

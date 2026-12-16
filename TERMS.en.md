@@ -1,6 +1,6 @@
 # Terms and conditions of use — Gnitia Recover
 
-*Last updated: 16 December 2026 · Version 3*
+*Last updated: 16 December 2026 · Version 4*
 
 > This is a translation. The original terms are written in Romanian (`TERMS.md`); if the two versions differ, the Romanian version prevails.
 
@@ -42,7 +42,12 @@ may lead to civil liability and sanctions under the GDPR. **You are fully respon
 - Extra **watched folders**: only choose folders containing files you are entitled to keep.
 - **SMS and call backup** (off by default) — keeps the SMS messages and call history **of your own phone**. The exported
   readable page is not encrypted; the backup can be password-protected. Restoring calls only adds the calls from your own
-  backup to the phone's call history.
+  backup to the phone's call history. The backup also includes **MMS** (SMS with pictures) and their attached files.
+- **Restoring SMS into the phone** — Android only lets the default messaging app write SMS. At your request, Gnitia Recover
+  **temporarily** becomes the default messaging app, puts back the messages missing from your backup, then sends you to
+  choose your usual app again. While it is the default, the app **does not send SMS**; SMS received in the meantime are
+  saved in the phone, and MMS can only be downloaded once you choose your messaging app again. Choose your usual app right
+  after the restore. MMS are restored as faithfully as possible; some phones may show them differently.
 - The optional **keep-alive service** shows a permanent notification and may use slightly more battery.
 
 ## 6. Trademarks

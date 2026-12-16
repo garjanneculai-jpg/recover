@@ -134,4 +134,7 @@ class Prefs(context: Context) {
     var callsBackup: Boolean get() = bool("callsBackup", false); set(v) = setB("callsBackup", v)
     var lastSmsSync: Long get() = sp.getLong("lastSmsSync", 0); set(v) = sp.edit().putLong("lastSmsSync", v).apply()
     var lastCallSync: Long get() = sp.getLong("lastCallSync", 0); set(v) = sp.edit().putLong("lastCallSync", v).apply()
+    var lastMmsSync: Long get() = sp.getLong("lastMmsSync", 0); set(v) = sp.edit().putLong("lastMmsSync", v).apply()
+    /** Aplicația de mesaje implicită de dinainte de restaurare, ca să o putem propune înapoi. */
+    var smsPrevDefault: String get() = sp.getString("smsPrevDefault", "") ?: ""; set(v) = sp.edit().putString("smsPrevDefault", v).apply()
 }

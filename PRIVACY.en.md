@@ -1,6 +1,6 @@
 # Privacy policy — Gnitia Recover
 
-*Last updated: 16 December 2026 · Version 3*
+*Last updated: 16 December 2026 · Version 4*
 
 > This is a translation. The original policy is written in Romanian (`PRIVACY.md`); if the two versions differ, the Romanian version prevails.
 
@@ -24,7 +24,8 @@ Only if you turn the features on, and only for the apps you tick:
 | Copies of photos, videos, voice messages, documents and statuses | the media folders of WhatsApp, WhatsApp Business, Telegram, Viber on your phone | so you keep them even if the original is deleted |
 | Copies of files from **extra folders** you choose | those folders on your phone | so you keep them even if the original is deleted |
 | **History of all notifications** (title, text, time, app) — *off by default* | all notifications received on the phone, from any app | so you can read a notification you dismissed by mistake |
-| **SMS messages** (number, text, date, received/sent) — *off by default* | your phone's messaging app | so you have a backup of them |
+| **SMS and MMS** (number, text, date, received/sent; for MMS also the attached pictures / video / audio) — *off by default* | your phone's message store | so you have a backup of them and can put them back into the phone |
+| SMS received **only while** Gnitia Recover is the default messaging app (during a restore) | the mobile network, through Android | so they are not lost: they are written to the phone's message store and to the backup |
 | **Call history** (number, name saved by the phone, date, duration, type) — *off by default* | the phone's call log | same; the names are also shown next to SMS, without contacts access |
 | Messages you send with **Reply** in the app | you | so they appear in the conversation |
 | Keywords, pinned / locked / excluded conversations, apps whose notifications are hidden | you | for these options to work |
@@ -43,6 +44,9 @@ servers of WhatsApp, Meta, Telegram, etc.
 - **Foreground service** (optional, off by default) — a permanent notification that keeps the app running.
 - **Reading SMS and the call log** (optional, requested only when you turn on their backup) and **writing the call log**
   (only when you choose to restore calls).
+- **Default messaging app role** and **receiving SMS / MMS** (only if you start an SMS restore and accept) — the only way
+  Android allows messages to be written back into the phone. The app **has no permission to send SMS**. You can take the
+  role back at any time by choosing another messaging app in the phone's Settings.
 - **Start after reboot** — only to reschedule the local checks and the widget.
 - **Replying to notifications** — uses the "Reply" button the messaging app puts in its own notification; no access to your account.
 

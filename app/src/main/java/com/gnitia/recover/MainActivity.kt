@@ -147,6 +147,46 @@ class MainActivity : Base() {
         }
     }
 
+    /** Restaurarea SMS: Recover devine temporar aplicația de mesaje implicită, pune mesajele, apoi te trimite înapoi. */
+    private var smsRestoring = false
+    private val askSmsRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (!SmsRole.isDefault(this)) { smsRestoring = false; toast(t(R.string.sms_role_denied)); return@registerForActivityResult }
+        restoreSmsNow()
+    }
+
+    private fun restoreSmsNow() {
+        smsRestoring = true
+        val d = dlg().setMessage(t(R.string.restoring)).setCancelable(false).show()
+        thread {
+            val r = try { SmsRole.restore(this) } catch (_: Throwable) { null }
+            runOnUiThread {
+                d.dismiss(); smsRestoring = false
+                val msg = if (r == null) t(R.string.phone_denied) else t(R.string.sms_restored, r.first, r.second)
+                askBackToSmsApp(msg)
+            }
+        }
+    }
+
+    private fun startSmsRestore() {
+        if (!Phone.canSms(this)) { askPhone.launch(arrayOf(Manifest.permission.READ_SMS)); return }
+        confirm(t(R.string.restore_sms_q), t(R.string.continue_)) {
+            SmsRole.rememberPrevious(this)
+            if (SmsRole.isDefault(this)) { restoreSmsNow(); return@confirm }
+            val i = SmsRole.requestIntent(this)
+            if (i == null) { toast(t(R.string.sms_role_unavailable)); return@confirm }
+            smsRestoring = true
+            try { askSmsRole.launch(i) } catch (_: Exception) { smsRestoring = false; toast(t(R.string.sms_role_unavailable)) }
+        }
+    }
+
+    /** Cât timp Recover e aplicația de mesaje implicită, îți amintim să alegi înapoi aplicația ta. */
+    private fun askBackToSmsApp(head: String? = null) {
+        val prev = SmsRole.previousLabel(this)
+        dlg().setMessage((if (head != null) head + "\n\n" else "") + t(R.string.sms_back_note))
+            .setPositiveButton(if (prev.isNotEmpty()) t(R.string.sms_back_to, prev) else t(R.string.sms_back)) { _, _ -> SmsRole.openBack(this) }
+            .setNegativeButton(t(R.string.later), null).show()
+    }
+
     private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         MediaWatch.startAsync(this); refresh()
@@ -196,6 +236,7 @@ class MainActivity : Base() {
         }
         if (!prefs.onboarded) { recreateOnboardIfNeeded(); return }
         if (ready) refresh()
+        if (ready && !smsRestoring && SmsRole.isDefault(this)) askBackToSmsApp()
     }
 
     /** Ghidul își redesenează pasul (permisiunile pot fi date între timp). */
@@ -1086,7 +1127,10 @@ class MainActivity : Base() {
                     }
                 }
             })
-            addView(ui.text(t(R.string.sms_restore_later), 12f, 500, G.MUTE).apply { setPadding(0, ui.dp(10), 0, 0) })
+            if (db.smsCount() > 0) {
+                addView(ui.button("↩️  " + t(R.string.restore_sms), primary = false) { startSmsRestore() })
+                addView(ui.text(t(R.string.restore_sms_note), 12f, 500, G.MUTE).apply { setPadding(0, ui.dp(8), 0, 0) })
+            }
         })
     }
 

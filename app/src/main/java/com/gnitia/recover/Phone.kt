@@ -8,6 +8,8 @@ import android.net.Uri
 import android.provider.CallLog
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
+import android.webkit.MimeTypeMap
+import java.io.File
 import java.util.Date
 
 /**
@@ -28,7 +30,10 @@ object Phone {
         val p = Prefs(ctx)
         if (p.termsVersion < Legal.VERSION) return 0 to 0
         var s = 0; var c = 0
-        if (p.smsBackup && canSms(ctx)) try { s = syncSms(ctx, p) } catch (_: Throwable) {}
+        if (p.smsBackup && canSms(ctx)) {
+            try { s = syncSms(ctx, p) } catch (_: Throwable) {}
+            try { s += syncMms(ctx, p) } catch (_: Throwable) {}
+        }
         if (p.callsBackup && canCalls(ctx)) try { c = syncCalls(ctx, p) } catch (_: Throwable) {}
         return s to c
     }
@@ -49,6 +54,72 @@ object Phone {
         val n = Db.get(ctx).putSms(out)
         p.lastSmsSync = System.currentTimeMillis()
         return n
+    }
+
+    private val MMS = Uri.parse("content://mms")
+    private val MMS_PART = Uri.parse("content://mms/part")
+
+    /**
+     * MMS-urile (SMS-uri cu poze): textul intră ca un SMS obișnuit, iar pozele / video / audio se copiază
+     * în dosarul privat al aplicației (media/mms), cu aceeași limită de mărime ca restul fișierelor.
+     */
+    private fun syncMms(ctx: Context, p: Prefs): Int {
+        // În baza MMS data e în secunde, nu în milisecunde.
+        val since = if (p.lastMmsSync == 0L) 0L else (p.lastMmsSync - 86_400_000L) / 1000
+        val cr = ctx.contentResolver
+        val dir = File(ctx.filesDir, "media/mms").apply { mkdirs() }
+        val maxBytes = p.maxMediaMb * 1024L * 1024L
+        val out = ArrayList<Sms>()
+        cr.query(MMS, arrayOf("_id", "date", "msg_box"), "date>=?", arrayOf(since.toString()), "date ASC")?.use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0); val box = c.getInt(2)
+                if (box != 1 && box != 2) continue // doar primite / trimise
+                val address = mmsAddress(ctx, id, box) ?: continue
+                val text = StringBuilder(); val files = ArrayList<String>()
+                cr.query(MMS_PART, arrayOf("_id", "ct", "text"), "mid=?", arrayOf(id.toString()), null)?.use { pc ->
+                    while (pc.moveToNext()) {
+                        val partId = pc.getLong(0); val ct = (pc.getString(1) ?: "").lowercase()
+                        when {
+                            ct == "text/plain" -> pc.getString(2)?.takeIf { it.isNotBlank() }?.let { if (text.isNotEmpty()) text.append('\n'); text.append(it) }
+                            ct.startsWith("image/") || ct.startsWith("video/") || ct.startsWith("audio/") -> {
+                                val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(ct) ?: ct.substringAfter('/')
+                                val f = File(dir, "${id}_$partId.$ext")
+                                if (!f.exists()) try {
+                                    cr.openInputStream(Uri.parse("content://mms/part/$partId"))?.use { inp ->
+                                        f.outputStream().use { o ->
+                                            val buf = ByteArray(64 * 1024); var total = 0L
+                                            while (true) {
+                                                val r = inp.read(buf); if (r < 0) break
+                                                total += r; if (total > maxBytes) error("too big")
+                                                o.write(buf, 0, r)
+                                            }
+                                        }
+                                    }
+                                } catch (_: Throwable) { f.delete() }
+                                if (f.exists()) files.add(f.absolutePath)
+                            }
+                        }
+                    }
+                }
+                if (text.isEmpty() && files.isEmpty()) continue
+                out.add(Sms(0, address, text.toString(), c.getLong(1) * 1000, box, files.joinToString("|").ifEmpty { null }))
+            }
+        }
+        val n = Db.get(ctx).putSms(out)
+        p.lastMmsSync = System.currentTimeMillis()
+        return n
+    }
+
+    /** Expeditorul (137) unui MMS primit sau destinatarul (151) unui MMS trimis. */
+    private fun mmsAddress(ctx: Context, id: Long, box: Int): String? {
+        val want = if (box == 1) 137 else 151
+        ctx.contentResolver.query(Uri.parse("content://mms/$id/addr"), arrayOf("address", "type"), null, null, null)?.use { c ->
+            while (c.moveToNext()) {
+                val a = c.getString(0) ?: continue
+                if (c.getInt(1) == want && a != "insert-address-token") return a
+            }
+        }
+        return null
     }
 
     private fun syncCalls(ctx: Context, p: Prefs): Int {
@@ -138,7 +209,9 @@ object Phone {
             db.smsThreads().forEach { t ->
                 w.write("<h2>✉️ ${esc(t.name.ifEmpty { t.address })}" + (if (t.name.isNotEmpty()) " · ${esc(t.address)}" else "") + "</h2>")
                 db.smsAsMsgs(t.address, 100_000).forEach { m ->
-                    w.write("<div class=\"row\"><div class=\"m${if (m.mine) " me" else ""}\">${esc(m.text).replace("\n", "<br>")}" +
+                    val att = m.image?.split("|")?.size ?: 0
+                    w.write("<div class=\"row\"><div class=\"m${if (m.mine) " me" else ""}\">" + (if (att > 0) "📷 ×$att<br>" else "") +
+                        esc(m.text).replace("\n", "<br>") +
                         "<div class=\"t\">${esc(f.format(Date(m.ts)))}</div></div></div>")
                     n++
                 }

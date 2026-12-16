@@ -17,7 +17,7 @@ import android.widget.TextView
 /** Termeni, confidențialitate, licențe și acordul de la prima pornire. */
 object Legal {
     /** Crește când termenii se schimbă: utilizatorul trebuie să accepte din nou. */
-    const val VERSION = 3
+    const val VERSION = 4
     const val SOURCE = "https://github.com/garjanneculai-jpg/recover"
 
     fun accepted(ctx: Context) = Prefs(ctx).termsVersion >= VERSION
@@ -25,8 +25,14 @@ object Legal {
     fun trademarks(ctx: Context) = ctx.getString(R.string.trademarks)
 
     /** Textul complet există în română (versiunea care prevalează) și în engleză. */
-    private fun docName(ctx: Context, base: String) =
-        if (ctx.resources.configuration.locales[0].language == "ro") "$base.md" else "$base.en.md"
+    /** Originalul în română; altfel traducerea completă în limba aplicației, dacă există; altfel engleza. */
+    private fun docName(ctx: Context, base: String): String {
+        val lang = ctx.resources.configuration.locales[0].language
+        if (lang == "ro") return "$base.md"
+        val own = "$base.$lang.md"
+        val has = try { ctx.assets.list("legal")?.contains(own) == true } catch (_: Exception) { false }
+        return if (has) own else "$base.en.md"
+    }
 
     private fun read(ctx: Context, name: String): String = try {
         ctx.assets.open("legal/$name").bufferedReader().use { it.readText() }

@@ -1,8 +1,8 @@
 # Termeni și condiții de utilizare — Gnitia Recover
 
-*Ultima actualizare: 16 decembrie 2026 · Versiunea 3*
+*Ultima actualizare: 16 decembrie 2026 · Versiunea 4*
 
-> Versiunea originală a acestor termeni este cea în limba română. Traducerile (inclusiv versiunea în engleză din `TERMS.en.md` și rezumatele din aplicație) sunt oferite pentru înțelegere; în caz de diferențe, prevalează versiunea română.
+> Versiunea originală a acestor termeni este cea în limba română. Traducerile (în engleză, franceză, italiană, germană, spaniolă, arabă și rusă — fișierele `TERMS.<limbă>.md` — și rezumatele din aplicație) sunt oferite pentru înțelegere; în caz de diferențe, prevalează versiunea română.
 
 Folosind Gnitia Recover accepți acești termeni. Dacă nu ești de acord, nu folosi aplicația și dezinstaleaz-o.
 
@@ -35,7 +35,8 @@ Astfel de fapte pot constitui infracțiuni, între care **violarea secretului co
 - **Widgetul** de pe ecranul principal poate fi văzut de oricine îți vede telefonul; poți ascunde textul din Setări. Conversațiile blocate nu apar niciodată acolo.
 - **Copiile de siguranță** (manuale sau automate) se salvează unde alegi tu. Dacă le protejezi cu o parolă și o uiți, **nimeni nu le mai poate deschide**, nici dezvoltatorul.
 - **Dosarele urmărite** suplimentare: alege doar dosare cu fișiere pe care ai dreptul să le păstrezi.
-- **Copia SMS-urilor și a apelurilor** (oprită implicit) — păstrează SMS-urile și istoricul de apeluri **de pe propriul telefon**. Fișierul exportat (pagina citibilă) nu este criptat; copia de siguranță poate fi protejată cu parolă. Restaurarea apelurilor adaugă în jurnalul telefonului doar apelurile din copia ta.
+- **Copia SMS-urilor și a apelurilor** (oprită implicit) — păstrează SMS-urile și istoricul de apeluri **de pe propriul telefon**. Fișierul exportat (pagina citibilă) nu este criptat; copia de siguranță poate fi protejată cu parolă. Restaurarea apelurilor adaugă în jurnalul telefonului doar apelurile din copia ta. Copia include și **MMS-urile** (SMS-urile cu poze), cu fișierele atașate.
+- **Restaurarea SMS-urilor în telefon** — Android permite doar aplicației de mesaje implicite să scrie SMS-uri. La cererea ta, Gnitia Recover devine **temporar** aplicația de mesaje implicită, pune înapoi mesajele care lipsesc din copia ta, apoi te trimite să alegi din nou aplicația ta obișnuită. Cât timp rămâne implicită, aplicația **nu trimite SMS-uri**; SMS-urile primite între timp sunt salvate în telefon, iar MMS-urile pot fi descărcate abia după ce îți alegi din nou aplicația de mesaje. Alege-ți aplicația obișnuită imediat după restaurare. MMS-urile sunt restaurate cât se poate de fidel; unele telefoane le pot afișa diferit.
 - **Serviciul permanent** (opțional) afișează o notificare continuă și poate consuma puțin mai multă baterie.
 
 ## 6. Mărci comerciale
@@ -86,4 +87,4 @@ Age 16+, **your own device only**. Never install it on someone else's phone with
 to spy on, publish, harass or blackmail — doing so may be a criminal offence. Not affiliated with WhatsApp, Meta, TikTok,
 Telegram or any other trademark owner. Provided "as is", without warranty; liability limited to the extent permitted by law.
 Governed by Romanian law. Official downloads: this repository's Releases page only.
-The full English text is in `TERMS.en.md`; the Romanian version prevails.
+The full English text is in `TERMS.en.md` (also available in French, Italian, German, Spanish, Arabic and Russian); the Romanian version prevails.
