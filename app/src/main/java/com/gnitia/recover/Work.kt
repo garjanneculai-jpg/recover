@@ -14,6 +14,7 @@ class Work(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params
     override suspend fun doWork(): Result {
         val ctx = applicationContext
         MediaWatch.scan(ctx)
+        Phone.sync(ctx) // înainte de copia automată, ca să intre și SMS-urile noi
         cleanup(ctx)
         Health.check(ctx)
         try { Backup.auto(ctx) } catch (_: Throwable) {}

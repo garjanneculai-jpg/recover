@@ -33,6 +33,8 @@ class ChatActivity : Base() {
     private lateinit var scroll: ScrollView
     private lateinit var replyBar: LinearLayout
     private var onlyDeleted = false
+    /** Conversație SMS copiată din telefon (nu din notificări). */
+    private val sms get() = pkg == Db.SMS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,16 +50,18 @@ class ChatActivity : Base() {
                 setPadding(ui.dp(10), 0, ui.dp(12), ui.dp(4)); setOnClickListener { finish() }
                 contentDescription = t(R.string.back)
             })
-            addView(ImageView(this@ChatActivity).apply {
+            if (sms) addView(ui.badge("✉️", G.BLUE_SOFT, 36))
+            else addView(ImageView(this@ChatActivity).apply {
                 Apps.icon(this@ChatActivity, pkg)?.let { setImageDrawable(it) } ?: setImageResource(R.mipmap.ic_launcher)
                 layoutParams = LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)).apply { marginEnd = ui.dp(12) }
             })
             addView(ui.col().apply {
                 layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
-                addView(ui.text(convo, 17f, 800).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                addView(ui.text(Apps.label(this@ChatActivity, pkg), 12f, 600, G.MUTE))
+                val name = if (sms) Db.get(this@ChatActivity).nameOf(convo) else ""
+                addView(ui.text(name.ifEmpty { convo }, 17f, 800).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                addView(ui.text(Apps.label(this@ChatActivity, pkg) + if (name.isNotEmpty()) " · $convo" else "", 12f, 600, G.MUTE))
             })
-            addView(ui.pill("🗑", G.RED, G.RED_SOFT) { onlyDeleted = !onlyDeleted; fill() }.apply {
+            if (!sms) addView(ui.pill("🗑", G.RED, G.RED_SOFT) { onlyDeleted = !onlyDeleted; fill() }.apply {
                 contentDescription = t(R.string.only_deleted)
                 layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = ui.dp(6) }
             })
@@ -99,9 +103,11 @@ class ChatActivity : Base() {
             },
             "🚫  " + t(R.string.exclude_chat) to { exclude() },
             "🗑  " + t(R.string.delete_chat) to {
-                confirm(t(R.string.delete_chat_q, convo), t(R.string.delete)) { Db.get(this).deleteConvo(pkg, convo); finish() }
+                confirm(t(R.string.delete_chat_q, convo), t(R.string.delete)) {
+                    if (sms) Db.get(this).deleteSmsThread(convo) else Db.get(this).deleteConvo(pkg, convo); finish()
+                }
             },
-        )
+        ).filter { !sms || !it.first.startsWith("🚫") }
         dlg().setTitle(convo).setItems(items.map { it.first }.toTypedArray()) { _, w -> items[w].second() }.show()
     }
 
@@ -125,7 +131,7 @@ class ChatActivity : Base() {
             playViews[path]?.text = (if (playing) "⏸  " else "▶  ") + if (dur > 0) "${Player.fmt(pos)} / ${Player.fmt(dur)}" else t(R.string.listen)
         }
         val day = Fmt.pattern("EEEEdMMMMyyyy")
-        val msgs = Db.get(this).messages(pkg, convo).filter { !onlyDeleted || it.deleted }
+        val msgs = Db.get(this).chat(pkg, convo, if (sms) 3000 else 600).filter { !onlyDeleted || it.deleted }
         if (msgs.isEmpty()) list.addView(ui.text(t(if (onlyDeleted) R.string.no_deleted_here else R.string.empty_chat),
             14f, 500, G.MUTE).apply { gravity = Gravity.CENTER; setPadding(0, ui.dp(40), 0, 0) })
         var lastDay = ""
@@ -222,7 +228,7 @@ class ChatActivity : Base() {
                 if (w == 0) {
                     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text", m.text))
                     Toast.makeText(this, t(R.string.copied), Toast.LENGTH_SHORT).show()
-                } else { Db.get(this).deleteMsg(m.id); fill() }
+                } else { if (sms) Db.get(this).deleteSms(m.id) else Db.get(this).deleteMsg(m.id); fill() }
             }.show()
             true
         }

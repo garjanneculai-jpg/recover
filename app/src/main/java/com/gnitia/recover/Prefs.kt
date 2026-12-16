@@ -128,4 +128,10 @@ class Prefs(context: Context) {
     /** Cheia derivată din parola copiilor (nu parola însăși). */
     var bkSalt: String get() = str("bkSalt"); set(v) = setStr("bkSalt", v)
     var bkKey: String get() = str("bkKey"); set(v) = setStr("bkKey", v)
+
+    /** Copia SMS-urilor și a apelurilor (oprită implicit). */
+    var smsBackup: Boolean get() = bool("smsBackup", false); set(v) = setB("smsBackup", v)
+    var callsBackup: Boolean get() = bool("callsBackup", false); set(v) = setB("callsBackup", v)
+    var lastSmsSync: Long get() = sp.getLong("lastSmsSync", 0); set(v) = sp.edit().putLong("lastSmsSync", v).apply()
+    var lastCallSync: Long get() = sp.getLong("lastCallSync", 0); set(v) = sp.edit().putLong("lastCallSync", v).apply()
 }

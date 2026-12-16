@@ -35,7 +35,7 @@ class MainActivity : Base() {
 
     companion object {
         const val T_DELETED = 0; const val T_CHATS = 1; const val T_MEDIA = 2; const val T_APPS = 3
-        const val T_SETTINGS = 4; const val T_NOTIFS = 5
+        const val T_SETTINGS = 4; const val T_NOTIFS = 5; const val T_SMS = 6; const val T_CALLS = 7
 
         /** Alegerea limbii (din Setări, din ghid și din ecranul de bun venit). */
         fun pickLanguage(act: Activity) {
@@ -131,6 +131,22 @@ class MainActivity : Base() {
             .setNegativeButton(t(R.string.cancel), null).show()
     }
 
+    /** Permisiunile SMS / apeluri; după răspuns copiem imediat ce e nou. */
+    private val askPhone = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r.values.any { !it }) toast(t(R.string.phone_denied))
+        syncPhone()
+    }
+    private val exportPhone = registerForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { uri ->
+        if (uri != null) longTask(t(R.string.please_wait)) { t(R.string.phone_exported, Phone.exportHtml(this, uri)) }
+    }
+
+    private fun syncPhone() {
+        thread {
+            Phone.sync(this)
+            runOnUiThread { if (ready && !isFinishing) refresh() }
+        }
+    }
+
     private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         MediaWatch.startAsync(this); refresh()
@@ -174,6 +190,9 @@ class MainActivity : Base() {
             Work.schedule(this)
             Health.keepAlive(this)
             thread { MediaWatch.scan(this); runOnUiThread { if (ready && !isFinishing) refresh() } }
+        }
+        if (Legal.accepted(this) && (prefs.smsBackup || prefs.callsBackup)) {
+            thread { val (a, b) = Phone.sync(this); if (a + b > 0) runOnUiThread { if (ready && !isFinishing) refresh() } }
         }
         if (!prefs.onboarded) { recreateOnboardIfNeeded(); return }
         if (ready) refresh()
@@ -266,6 +285,8 @@ class MainActivity : Base() {
             T_MEDIA -> mediaTab()
             T_APPS -> appsTab()
             T_NOTIFS -> notifsTab()
+            T_SMS -> smsTab()
+            T_CALLS -> callsTab()
             else -> settingsTab()
         }
     }
@@ -348,7 +369,7 @@ class MainActivity : Base() {
         val names = listOf("🗑" to R.string.tab_deleted, "💬" to R.string.tab_chats, "🖼" to R.string.tab_media,
             "📱" to R.string.tab_apps, "⚙️" to R.string.tab_settings)
         names.forEachIndexed { i, (icon, n) ->
-            val sel = i == tab || (i == T_SETTINGS && tab == T_NOTIFS)
+            val sel = i == tab || (i == T_SETTINGS && tab >= T_NOTIFS)
             tabsBox.addView(ui.col().apply {
                 gravity = Gravity.CENTER
                 background = ui.round(if (sel) G.BLUE else G.CARD, 18, if (sel) null else G.LINE)
@@ -654,7 +675,9 @@ class MainActivity : Base() {
             when (w) {
                 0 -> { prefs.pinned = if (pin) prefs.pinned - k else prefs.pinned + k; refresh() }
                 1 -> toggleLock(this, pkg, convo) { refresh() }
-                2 -> confirm(t(R.string.delete_chat_q, convo), t(R.string.delete)) { Db.get(this).deleteConvo(pkg, convo); refresh() }
+                2 -> confirm(t(R.string.delete_chat_q, convo), t(R.string.delete)) {
+                    if (pkg == Db.SMS) Db.get(this).deleteSmsThread(convo) else Db.get(this).deleteConvo(pkg, convo); refresh()
+                }
             }
         }.show()
     }
@@ -1010,6 +1033,7 @@ class MainActivity : Base() {
             body.addView(ex)
         }
 
+        phoneSection()
         backupSection()
 
         // Widget
@@ -1023,6 +1047,126 @@ class MainActivity : Base() {
 
         securitySection()
         aboutSection()
+    }
+
+    // ---------------- SMS și apeluri ----------------
+
+    private fun phoneSection() {
+        body.addView(ui.section(t(R.string.phone_backup)))
+        val db = Db.get(this)
+        body.addView(ui.card().apply {
+            addView(ui.text(t(R.string.phone_backup_sub), 13f, 500, G.MUTE))
+            addView(toggleRow("✉️  " + t(R.string.sms_backup), t(R.string.saved_count, db.smsCount()), prefs.smsBackup && Phone.canSms(this@MainActivity)) {
+                prefs.smsBackup = it
+                if (it) askPhone.launch(arrayOf(Manifest.permission.READ_SMS))
+            })
+            addView(toggleRow("📞  " + t(R.string.calls_backup), t(R.string.saved_count, db.callCount()), prefs.callsBackup && Phone.canCalls(this@MainActivity)) {
+                prefs.callsBackup = it
+                if (it) askPhone.launch(arrayOf(Manifest.permission.READ_CALL_LOG))
+            })
+            if ((prefs.smsBackup && !Phone.canSms(this@MainActivity)) || (prefs.callsBackup && !Phone.canCalls(this@MainActivity)))
+                addView(ui.text(t(R.string.restricted_hint), 12f, 500, G.MUTE).apply { setPadding(0, ui.dp(10), 0, 0) })
+            if (db.smsCount() > 0) addView(ui.link("✉️  " + t(R.string.see_sms) + "  ›") { tab = T_SMS; refresh() })
+            if (db.callCount() > 0) addView(ui.link("📞  " + t(R.string.see_calls) + "  ›") { tab = T_CALLS; refresh() })
+            if (db.smsCount() + db.callCount() > 0) {
+                addView(ui.button("📄  " + t(R.string.phone_export), primary = false) {
+                    val d = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                    exportPhone.launch("GnitiaRecover-SMS-$d.html")
+                })
+                addView(ui.text(t(R.string.phone_export_note), 12f, 500, G.MUTE).apply { setPadding(0, ui.dp(8), 0, 0) })
+            }
+            if (db.callCount() > 0) addView(ui.button("↩️  " + t(R.string.restore_calls), primary = false) {
+                if (!Phone.canWriteCalls(this@MainActivity) || !Phone.canCalls(this@MainActivity)) {
+                    askPhone.launch(arrayOf(Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG)); return@button
+                }
+                confirm(t(R.string.restore_calls_q), t(R.string.continue_)) {
+                    longTask(t(R.string.please_wait)) {
+                        val n = Phone.restoreCalls(this@MainActivity)
+                        if (n < 0) t(R.string.phone_denied) else t(R.string.calls_restored, n)
+                    }
+                }
+            })
+            addView(ui.text(t(R.string.sms_restore_later), 12f, 500, G.MUTE).apply { setPadding(0, ui.dp(10), 0, 0) })
+        })
+    }
+
+    private var phoneQuery = ""
+
+    private fun phoneSearch(onChange: () -> Unit) = ui.field("🔍  " + t(R.string.search_hint), phoneQuery).apply {
+        addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable?) { phoneQuery = s?.toString().orEmpty(); onChange() }
+        })
+    }
+
+    private fun smsTab() {
+        body.addView(ui.link("‹  " + t(R.string.tab_settings)) { tab = T_SETTINGS; refresh() })
+        body.addView(ui.section("✉️  SMS"))
+        val box = ui.col()
+        fun fill() {
+            box.removeAllViews()
+            val list = Db.get(this).smsThreads(phoneQuery)
+            if (list.isEmpty()) { box.addView(ui.text(t(R.string.nothing_found), 14f, 500, G.MUTE).apply { setPadding(ui.dp(6), ui.dp(18), 0, 0) }); return }
+            box.addView(ui.space(10))
+            val card = ui.card().apply { setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4)) }
+            list.forEachIndexed { i, th ->
+                val locked = prefs.isLocked(Db.SMS, th.address)
+                if (i > 0) card.addView(ui.divider().apply { (layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0; bottomMargin = 0 } })
+                card.addView(ui.row().apply {
+                    setPadding(0, ui.dp(12), 0, ui.dp(12))
+                    addView(ui.badge("✉️", G.BLUE_SOFT, 40))
+                    addView(ui.col().apply {
+                        layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = ui.dp(8) }
+                        addView(ui.text((if (locked) "🔒 " else "") + th.name.ifEmpty { th.address }, 15f, 800).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                        addView(ui.text(if (locked) t(R.string.locked_chat) else th.last, 13f, 500, G.MUTE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                    })
+                    addView(ui.col().apply {
+                        gravity = Gravity.END
+                        addView(ui.text(Fmt.short(th.ts), 11f, 600, G.MUTE))
+                        addView(ui.text(th.count.toString(), 12f, 800, G.BLUE))
+                    })
+                    isClickable = true
+                    setOnClickListener { openChat(Db.SMS, th.address) }
+                    setOnLongClickListener { convoMenu(Db.SMS, th.address); true }
+                })
+            }
+            box.addView(card)
+        }
+        body.addView(phoneSearch { fill() })
+        body.addView(box)
+        fill()
+    }
+
+    private fun callsTab() {
+        body.addView(ui.link("‹  " + t(R.string.tab_settings)) { tab = T_SETTINGS; refresh() })
+        body.addView(ui.section("📞  " + t(R.string.calls)))
+        val box = ui.col()
+        fun fill() {
+            box.removeAllViews()
+            val list = Db.get(this).calls(phoneQuery, 1000)
+            if (list.isEmpty()) { box.addView(ui.text(t(R.string.nothing_found), 14f, 500, G.MUTE).apply { setPadding(ui.dp(6), ui.dp(18), 0, 0) }); return }
+            box.addView(ui.space(10))
+            val card = ui.card().apply { setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4)) }
+            list.forEachIndexed { i, c ->
+                if (i > 0) card.addView(ui.divider().apply { (layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0; bottomMargin = 0 } })
+                card.addView(ui.row().apply {
+                    setPadding(0, ui.dp(10), 0, ui.dp(10))
+                    addView(ui.badge(Phone.typeIcon(c.type), if (c.type == android.provider.CallLog.Calls.MISSED_TYPE) G.RED_SOFT else G.SOFT, 38))
+                    addView(ui.col().apply {
+                        layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                        addView(ui.text(c.name.ifEmpty { c.number }, 15f, 800).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                        addView(ui.text("${Phone.typeLabel(this@MainActivity, c.type)} · ${Fmt.time(c.ts)}" +
+                            (if (c.name.isNotEmpty()) " · ${c.number}" else ""), 12f, 600, G.MUTE))
+                    })
+                    if (c.duration > 0) addView(ui.text(Phone.duration(c.duration), 12f, 700, G.MUTE))
+                })
+            }
+            box.addView(card)
+        }
+        body.addView(phoneSearch { fill() })
+        body.addView(box)
+        fill()
     }
 
     private fun backupSection() {

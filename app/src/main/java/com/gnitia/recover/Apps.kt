@@ -15,6 +15,7 @@ object Apps {
     private val icons = HashMap<String, Drawable?>()
 
     fun label(ctx: Context, pkg: String): String = if (pkg.startsWith(MediaWatch.DIR)) "📁 " + pkg.substringAfterLast('/')
+    else if (pkg == Db.SMS) "SMS"
     else synchronized(labels) { labels.getOrPut(pkg) {
         try {
             val pm = ctx.packageManager

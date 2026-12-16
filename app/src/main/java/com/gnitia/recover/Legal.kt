@@ -17,7 +17,7 @@ import android.widget.TextView
 /** Termeni, confidențialitate, licențe și acordul de la prima pornire. */
 object Legal {
     /** Crește când termenii se schimbă: utilizatorul trebuie să accepte din nou. */
-    const val VERSION = 2
+    const val VERSION = 3
     const val SOURCE = "https://github.com/garjanneculai-jpg/recover"
 
     fun accepted(ctx: Context) = Prefs(ctx).termsVersion >= VERSION

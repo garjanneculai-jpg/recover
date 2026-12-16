@@ -28,13 +28,22 @@ data class Stats(
     val perApp: List<Triple<String, Int, Int>>, val topDeleters: List<Triple<String, String, Int>>, val byHour: IntArray,
 )
 
+/** Un SMS copiat din telefon. type: 1 = primit, 2 = trimis (ca în Android). */
+data class Sms(val id: Long, val address: String, val body: String, val ts: Long, val type: Int)
+
+/** Un apel copiat din jurnalul telefonului. type: ca CallLog.Calls.TYPE (1 primit, 2 efectuat, 3 pierdut…). */
+data class Call(val id: Long, val number: String, val name: String, val ts: Long, val duration: Long, val type: Int)
+
+/** O conversație SMS: numărul, numele (dacă e cunoscut din apeluri), ultimul mesaj. */
+data class SmsThread(val address: String, val name: String, val last: String, val ts: Long, val count: Int)
+
 data class Media(
     val id: Long, val pkg: String, val path: String, val orig: String, val name: String,
     val kind: String, val ts: Long, val size: Long, val deleted: Boolean,
 )
 
 /** Baza de date locală (rămâne doar pe telefon). */
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 3) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 4) {
 
     init { setWriteAheadLoggingEnabled(true) }
 
@@ -45,6 +54,8 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
 
         /** Închide baza (înainte de restaurarea unei copii). */
         fun reset() = synchronized(this) { inst?.close(); inst = null }
+        /** „Pachetul” folosit pentru conversațiile SMS copiate din telefon. */
+        const val SMS = "sms"
         const val UNKNOWN = "⟨mesaj șters înainte ca aplicația să-l poată salva⟩"
     }
 
@@ -62,6 +73,16 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
             size INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)""")
         db.execSQL("CREATE INDEX media_t ON media(ts)")
         createNotif(db)
+        createPhone(db)
+    }
+
+    private fun createPhone(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS sms(id INTEGER PRIMARY KEY AUTOINCREMENT, address TEXT NOT NULL,
+            body TEXT NOT NULL, ts INTEGER NOT NULL, type INTEGER NOT NULL, UNIQUE(address, ts, type, body))""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS sms_a ON sms(address, ts)")
+        db.execSQL("""CREATE TABLE IF NOT EXISTS calls(id INTEGER PRIMARY KEY AUTOINCREMENT, number TEXT NOT NULL,
+            name TEXT NOT NULL, ts INTEGER NOT NULL, duration INTEGER NOT NULL, type INTEGER NOT NULL, UNIQUE(number, ts, type))""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS calls_t ON calls(ts)")
     }
 
     private fun createNotif(db: SQLiteDatabase) {
@@ -81,6 +102,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
             createEdits(db)
         }
         if (oldVersion < 3) createNotif(db)
+        if (oldVersion < 4) createPhone(db)
     }
 
     // ---------------- Mesaje ----------------
@@ -326,5 +348,92 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
         writableDatabase.delete("msg", null, null)
         writableDatabase.delete("media", null, null)
         writableDatabase.delete("notif", null, null)
+        writableDatabase.delete("sms", null, null)
+        writableDatabase.delete("calls", null, null)
     }
+
+    // ---------------- SMS și apeluri ----------------
+
+    /** Inserează în bloc; întoarce câte erau noi. */
+    fun putSms(list: List<Sms>): Int = bulk { w ->
+        list.count { m ->
+            w.insertWithOnConflict("sms", null, ContentValues().apply {
+                put("address", m.address); put("body", m.body); put("ts", m.ts); put("type", m.type)
+            }, SQLiteDatabase.CONFLICT_IGNORE) > 0
+        }
+    }
+
+    fun putCalls(list: List<Call>): Int = bulk { w ->
+        list.count { c ->
+            w.insertWithOnConflict("calls", null, ContentValues().apply {
+                put("number", c.number); put("name", c.name); put("ts", c.ts); put("duration", c.duration); put("type", c.type)
+            }, SQLiteDatabase.CONFLICT_IGNORE) > 0
+        }
+    }
+
+    private fun bulk(fn: (SQLiteDatabase) -> Int): Int {
+        val w = writableDatabase
+        w.beginTransaction()
+        try { val n = fn(w); w.setTransactionSuccessful(); return n } finally { w.endTransaction() }
+    }
+
+    fun smsCount() = readableDatabase.rawQuery("SELECT COUNT(*) FROM sms", null).use { it.moveToFirst(); it.getInt(0) }
+    fun callCount() = readableDatabase.rawQuery("SELECT COUNT(*) FROM calls", null).use { it.moveToFirst(); it.getInt(0) }
+
+    /** Ultimele cifre ale numărului: „+40 712 345 678” și „0712345678” sunt același contact. */
+    private fun key(n: String) = n.filter { it.isDigit() }.takeLast(9).ifEmpty { n }
+
+    /** Numele cunoscute din jurnalul de apeluri (fără acces la agendă). */
+    fun names(): Map<String, String> = readableDatabase.rawQuery(
+        "SELECT number, name FROM calls WHERE name!='' ORDER BY ts", null).use { c ->
+        buildMap { while (c.moveToNext()) put(key(c.getString(0)), c.getString(1)) }
+    }
+
+    fun nameOf(address: String) = names()[key(address)] ?: ""
+
+    fun smsThreads(query: String = ""): List<SmsThread> {
+        val names = names()
+        val all = readableDatabase.rawQuery("""SELECT address, MAX(ts) AS last, COUNT(*),
+            (SELECT body FROM sms s2 WHERE s2.address=sms.address ORDER BY ts DESC LIMIT 1)
+            FROM sms GROUP BY address ORDER BY last DESC""", null).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val ad = c.getString(0)
+                    add(SmsThread(ad, names[key(ad)] ?: "", c.getString(3) ?: "", c.getLong(1), c.getInt(2)))
+                }
+            }
+        }
+        if (query.isBlank()) return all.take(500)
+        val q = query.trim()
+        // Conversațiile în care textul apare, plus cele al căror număr sau nume se potrivește.
+        val inBody = readableDatabase.rawQuery("SELECT DISTINCT address FROM sms WHERE body LIKE ?", arrayOf("%$q%"))
+            .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
+        return all.filter { it.address in inBody || it.address.contains(q, true) || it.name.contains(q, true) }.take(500)
+    }
+
+    /** SMS-urile unei conversații, ca mesaje obișnuite (pentru ecranul de conversație și export). */
+    fun smsAsMsgs(address: String, limit: Int = 2000): List<Msg> =
+        readableDatabase.rawQuery("""SELECT * FROM (SELECT id, address, body, ts, type FROM sms WHERE address=?
+            ORDER BY ts DESC LIMIT $limit) ORDER BY ts""", arrayOf(address)).use { c ->
+            buildList {
+                while (c.moveToNext()) {
+                    val mine = c.getInt(4) != 1
+                    add(Msg(c.getLong(0), SMS, address, if (mine) Show.ME else address, c.getString(2), c.getLong(3),
+                        false, 0, null, false, mine))
+                }
+            }
+        }
+
+    fun deleteSmsThread(address: String) { writableDatabase.delete("sms", "address=?", arrayOf(address)) }
+    fun deleteSms(id: Long) { writableDatabase.delete("sms", "id=?", arrayOf(id.toString())) }
+
+    fun calls(query: String = "", limit: Int = 1000): List<Call> {
+        val q = "%${query.trim()}%"
+        val (w, a) = if (query.isBlank()) "1" to emptyArray<String>() else "(number LIKE ? OR name LIKE ?)" to arrayOf(q, q)
+        return readableDatabase.rawQuery("SELECT id, number, name, ts, duration, type FROM calls WHERE $w ORDER BY ts DESC LIMIT $limit", a)
+            .use { c -> buildList { while (c.moveToNext()) add(Call(c.getLong(0), c.getString(1), c.getString(2), c.getLong(3), c.getLong(4), c.getInt(5))) } }
+    }
+
+    /** Mesajele unei conversații: din notificări sau, pentru „sms”, din copia SMS. */
+    fun chat(pkg: String, convo: String, limit: Int = 600) = if (pkg == SMS) smsAsMsgs(convo, limit) else messages(pkg, convo, limit)
 }

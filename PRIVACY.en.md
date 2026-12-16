@@ -1,6 +1,6 @@
 # Privacy policy — Gnitia Recover
 
-*Last updated: 16 December 2026 · Version 2*
+*Last updated: 16 December 2026 · Version 3*
 
 > This is a translation. The original policy is written in Romanian (`PRIVACY.md`); if the two versions differ, the Romanian version prevails.
 
@@ -24,6 +24,8 @@ Only if you turn the features on, and only for the apps you tick:
 | Copies of photos, videos, voice messages, documents and statuses | the media folders of WhatsApp, WhatsApp Business, Telegram, Viber on your phone | so you keep them even if the original is deleted |
 | Copies of files from **extra folders** you choose | those folders on your phone | so you keep them even if the original is deleted |
 | **History of all notifications** (title, text, time, app) — *off by default* | all notifications received on the phone, from any app | so you can read a notification you dismissed by mistake |
+| **SMS messages** (number, text, date, received/sent) — *off by default* | your phone's messaging app | so you have a backup of them |
+| **Call history** (number, name saved by the phone, date, duration, type) — *off by default* | the phone's call log | same; the names are also shown next to SMS, without contacts access |
 | Messages you send with **Reply** in the app | you | so they appear in the conversation |
 | Keywords, pinned / locked / excluded conversations, apps whose notifications are hidden | you | for these options to work |
 | Your settings (ticked apps, PIN, language, theme, etc.) | you | for the app to work |
@@ -39,6 +41,8 @@ servers of WhatsApp, Meta, Telegram, etc.
 - **Fingerprint / face** (optional) — to lock the app. Biometric data stays in the Android system; the app never sees it.
 - **Ignore battery optimisation** (optional) — so Android does not stop the app.
 - **Foreground service** (optional, off by default) — a permanent notification that keeps the app running.
+- **Reading SMS and the call log** (optional, requested only when you turn on their backup) and **writing the call log**
+  (only when you choose to restore calls).
 - **Start after reboot** — only to reschedule the local checks and the widget.
 - **Replying to notifications** — uses the "Reply" button the messaging app puts in its own notification; no access to your account.
 
@@ -52,6 +56,7 @@ The app does not ask for Internet, contacts, location, microphone or camera acce
   safe is your responsibility.
 - You can protect backups with a **password** (AES-256 encryption with integrity check). Without a password the file is
   not encrypted — keep it safe.
+- **Exporting SMS and calls** to a web page happens only when you ask, to the place you choose; that file is not encrypted.
 - The home-screen widget shows the latest deleted messages (never the text of locked conversations; no text at all if a
   PIN or fingerprint is set or if you choose so).
 

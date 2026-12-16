@@ -1,6 +1,6 @@
 # Terms and conditions of use — Gnitia Recover
 
-*Last updated: 16 December 2026 · Version 2*
+*Last updated: 16 December 2026 · Version 3*
 
 > This is a translation. The original terms are written in Romanian (`TERMS.md`); if the two versions differ, the Romanian version prevails.
 
@@ -40,6 +40,9 @@ may lead to civil liability and sanctions under the GDPR. **You are fully respon
 - **Backups** (manual or automatic) are saved where you choose. If you protect them with a password and forget it,
   **nobody can open them**, not even the developer.
 - Extra **watched folders**: only choose folders containing files you are entitled to keep.
+- **SMS and call backup** (off by default) — keeps the SMS messages and call history **of your own phone**. The exported
+  readable page is not encrypted; the backup can be password-protected. Restoring calls only adds the calls from your own
+  backup to the phone's call history.
 - The optional **keep-alive service** shows a permanent notification and may use slightly more battery.
 
 ## 6. Trademarks

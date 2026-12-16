@@ -20,7 +20,7 @@ object Export {
         val f = Fmt.pattern("ddMMyyyyHHmm")
         return buildString {
             append("$convo — ${Apps.label(ctx, pkg)}\n\n")
-            Db.get(ctx).messages(pkg, convo, 100_000).forEach {
+            Db.get(ctx).chat(pkg, convo, 100_000).forEach {
                 append("[${f.format(Date(it.ts))}] ${Show.sender(ctx, it)}: ${Show.text(ctx, it.text)}")
                 if (it.deleted) append("  (${ctx.getString(R.string.tag_deleted)})")
                 if (it.edited) append("  (${ctx.getString(R.string.tag_edited)})")
@@ -45,11 +45,11 @@ object Export {
             append(".old{text-decoration:line-through;color:#5B6B84;font-size:13px}.foot{color:#5B6B84;font-size:11px;margin-top:20px}")
             append("</style></head><body>")
             append("<h1>${esc(convo)}</h1><div class=\"sub\">${esc(Apps.label(ctx, pkg))} · ${esc(f.format(Date()))}</div>")
-            db.messages(pkg, convo, 100_000).forEach { m ->
+            db.chat(pkg, convo, 100_000).forEach { m ->
                 val cls = "m" + (if (m.mine) " me" else "") + (if (m.deleted) " del" else "")
                 append("<div class=\"row\"><div class=\"$cls\">")
                 if (m.group && !m.mine) append("<div class=\"s\">${esc(m.sender)}</div>")
-                if (m.edited) db.edits(m.id).forEach { append("<div class=\"old\">${esc(it.text)}</div>") }
+                if (m.edited && pkg != Db.SMS) db.edits(m.id).forEach { append("<div class=\"old\">${esc(it.text)}</div>") }
                 append("<div>${esc(Show.text(ctx, m.text)).replace("\n", "<br>")}</div><div class=\"t\">")
                 if (m.deleted) append("<span class=\"tag\">${esc(ctx.getString(R.string.tag_deleted))}</span> · ")
                 if (m.edited) append("${esc(ctx.getString(R.string.tag_edited))} · ")

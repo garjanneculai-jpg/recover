@@ -28,6 +28,7 @@ ca să le poți revedea chiar dacă expeditorul le **șterge** sau le **modific�
 - **Dosare suplimentare urmărite**, **poze afișate în conversație**, **filtre de căutare** (aplicație, perioadă, doar cu șterse).
 - **Widget** cu ultimele mesaje șterse; **conversații fixate și blocate** (text ascuns peste tot, deblocare cu amprenta / codul).
 - **Copie automată** zilnică / săptămânală, opțional **criptată AES-256** cu parolă; export **HTML** și **PDF**.
+- **Copia SMS-urilor și a apelurilor** (oprită implicit): citire în aplicație, export într-o pagină citibilă, inclusă în copia de siguranță / Google Drive, restaurarea apelurilor pe un telefon nou.
 - **Istoricul tuturor notificărilor** (oprit implicit) și **ascunderea notificărilor** aplicațiilor alese.
 
 ## Confidențialitate
@@ -63,7 +64,7 @@ Versiunea în limba română a documentelor legale prevalează; traducerile sunt
 - `MediaWatch.kt` / `Work.kt` — copiază fișierele media noi și observă ce dispare.
 - `Db.kt` — baza de date locală (SQLite). `Backup.kt` — copia `.zip` / `.grb` (criptată), manuală și automată.
 - `Lang.kt` — limba aleasă; textele sunt în `res/values*/strings.xml` (8 limbi).
-- `Onboard.kt`, `Health.kt`, `Replies.kt`, `RecentWidget.kt`, `Export.kt` — ghidul, verificarea serviciului, răspunsurile, widgetul, exportul.
+- `Phone.kt` (SMS și apeluri), `Onboard.kt`, `Health.kt`, `Replies.kt`, `RecentWidget.kt`, `Export.kt` — ghidul, verificarea serviciului, răspunsurile, widgetul, exportul.
 - `Legal.kt` — acordul de la prima pornire, termeni, licențe.
 - `MainActivity.kt` / `ChatActivity.kt` / `Ui.kt` — ecranele (stilul Gnitia, font Manrope).
 
