@@ -1,0 +1,40 @@
+name: Construire l'APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools platforms;android-36 build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Compiler
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Renommer
+        run: cp app/build/outputs/apk/release/app-release.apk GnitiaRecover.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GnitiaRecover
+          path: GnitiaRecover.apk
+      - name: Publier dans « Releases »
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Gnitia Recover 1.0.${{ github.run_number }}
+          files: GnitiaRecover.apk
+          make_latest: true
