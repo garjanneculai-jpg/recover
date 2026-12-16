@@ -564,11 +564,45 @@ class MainActivity : ComponentActivity() {
 
     // ---------------- Setări ----------------
 
+    /** Lista aplicațiilor e ascunsă implicit: se deschide doar la cerere. */
+    private var appsOpen = false
+    private var appsCount: android.widget.TextView? = null
+
     private fun settingsTab() {
         body.addView(ui.section("Aplicații urmărite"))
-        val appsCard = ui.card().apply { setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(10)) }
+        val card = ui.card().apply { setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(6)) }
+        body.addView(card)
+
+        // Antet mereu vizibil: pictogramele bifate + „Arată / Ascunde”.
+        card.addView(ui.row().apply {
+            setPadding(0, ui.dp(8), 0, ui.dp(8))
+            val icons = ui.row().apply { layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) }
+            val sel = prefs.apps.filter { Apps.installed(this@MainActivity, it) }
+            sel.take(6).forEach { pkg ->
+                icons.addView(appIcon(pkg, 28).apply {
+                    (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(6)
+                })
+            }
+            icons.addView(ui.text(if (sel.size > 6) "+${sel.size - 6}" else "", 13f, 800, G.MUTE))
+            addView(ui.col().apply {
+                layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                appsCount = ui.text("${prefs.apps.size} aplicații bifate", 15f, 800)
+                addView(appsCount)
+                addView(icons.apply { setPadding(0, ui.dp(6), 0, 0) })
+            })
+            addView(ui.pill(if (appsOpen) "Ascunde ▴" else "Modifică ▾", G.BLUE, G.BLUE_SOFT) {
+                appsOpen = !appsOpen; refresh()
+            })
+            isClickable = true
+            setOnClickListener { appsOpen = !appsOpen; refresh() }
+        })
+
+        if (!appsOpen) { settingsOptions(); return }
+
+        val appsCard = ui.col()
+        card.addView(ui.divider())
         appsCard.addView(ui.text("Se încarcă aplicațiile…", 13f, 600, G.MUTE).apply { setPadding(0, ui.dp(12), 0, ui.dp(12)) })
-        body.addView(appsCard)
+        card.addView(appsCard)
         // Lista (nume + pictograme) se pregătește în fundal; ecranul rămâne fluid.
         val showAll = prefs.showAllApps
         thread {
@@ -606,6 +640,7 @@ class MainActivity : ComponentActivity() {
                 // Doar căsuța și antetul se schimbă, nu tot ecranul.
                 setOnClickListener {
                     prefs.setApp(a.pkg, a.pkg !in prefs.apps); paint(); refreshHero()
+                    appsCount?.text = "${prefs.apps.size} aplicații bifate"
                     MediaWatch.startAsync(this@MainActivity)
                 }
             })
@@ -613,6 +648,7 @@ class MainActivity : ComponentActivity() {
         appsCard.addView(ui.link(if (prefs.showAllApps) "Arată doar mesageriile" else "Arată toate aplicațiile") {
             prefs.showAllApps = !prefs.showAllApps; refresh()
         })
+        appsCard.addView(ui.button("Gata ▴", primary = false) { appsOpen = false; refresh() })
     }
 
     private fun settingsOptions() {
