@@ -27,10 +27,6 @@ jobs:
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Renommer
         run: cp app/build/outputs/apk/release/app-release.apk GnitiaRecover.apk
-      - uses: actions/upload-artifact@v4
-        with:
-          name: GnitiaRecover
-          path: GnitiaRecover.apk
       - name: Publier dans « Releases »
         uses: softprops/action-gh-release@v2
         with:
