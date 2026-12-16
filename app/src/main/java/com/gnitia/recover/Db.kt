@@ -24,6 +24,8 @@ data class Media(
 /** Baza de date locală (rămâne doar pe telefon). */
 class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db", null, 1) {
 
+    init { setWriteAheadLoggingEnabled(true) }
+
     companion object {
         @Volatile private var inst: Db? = null
         fun get(c: Context): Db = inst ?: synchronized(this) { inst ?: Db(c.applicationContext).also { inst = it } }

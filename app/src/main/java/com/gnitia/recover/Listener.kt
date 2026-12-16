@@ -42,7 +42,7 @@ class Listener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
-        MediaWatch.start(this)
+        MediaWatch.startAsync(this)
         Work.schedule(this)
     }
 
@@ -52,8 +52,11 @@ class Listener : NotificationListenerService() {
         rebind(this)
     }
 
+    /** Un seul fil de travail, dans l'ordre d'arrivée: l'écran n'est jamais bloqué. */
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        try { handle(sbn) } catch (e: Throwable) { Log.w("Recover", "notif", e) }
+        worker.execute { try { handle(sbn) } catch (e: Throwable) { Log.w("Recover", "notif", e) } }
     }
 
     private fun handle(sbn: StatusBarNotification) {

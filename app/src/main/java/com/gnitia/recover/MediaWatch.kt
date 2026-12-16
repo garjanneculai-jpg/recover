@@ -82,6 +82,8 @@ object MediaWatch {
         scanSoon(app)
     }
 
+    fun startAsync(ctx: Context) { val app = ctx.applicationContext; thread { synchronized(observers) { start(app) } } }
+
     fun stop() {
         observers.forEach { try { it.stopWatching() } catch (_: Throwable) {} }
         observers.clear()

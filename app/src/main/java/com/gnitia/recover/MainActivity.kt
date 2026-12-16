@@ -48,7 +48,7 @@ class MainActivity : ComponentActivity() {
 
     private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        MediaWatch.start(this); refresh()
+        MediaWatch.startAsync(this); refresh()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -471,33 +471,55 @@ class MainActivity : ComponentActivity() {
     private fun settingsTab() {
         body.addView(ui.section("Aplicații urmărite"))
         val appsCard = ui.card().apply { setPadding(ui.dp(14), ui.dp(6), ui.dp(14), ui.dp(10)) }
-        val known = Apps.knownInstalled(this)
-        val all = if (prefs.showAllApps) Apps.launchable(this) else known.map { Apps.App(it, Apps.label(this, it)) }
-        val sel = prefs.apps
-        // Bifatele mai întâi, apoi mesageriile, apoi restul.
-        val sorted = all.sortedWith(compareBy({ it.pkg !in sel }, { it.pkg !in known }, { it.label.lowercase() }))
+        appsCard.addView(ui.text("Se încarcă aplicațiile…", 13f, 600, G.MUTE).apply { setPadding(0, ui.dp(12), 0, ui.dp(12)) })
+        body.addView(appsCard)
+        // Lista (nume + pictograme) se pregătește în fundal; ecranul rămâne fluid.
+        val showAll = prefs.showAllApps
+        thread {
+            val known = Apps.knownInstalled(this)
+            val all = if (showAll) Apps.launchable(this) else known.map { Apps.App(it, Apps.label(this, it)) }
+            val sel = prefs.apps
+            val sorted = all.sortedWith(compareBy({ it.pkg !in sel }, { it.pkg !in known }, { it.label.lowercase() }))
+            sorted.forEach { Apps.icon(this, it.pkg) }
+            runOnUiThread { if (!isFinishing && tab == 3 && appsCard.isAttachedToWindow) fillApps(appsCard, sorted) }
+        }
+        settingsOptions()
+    }
+
+    private fun fillApps(appsCard: LinearLayout, sorted: List<Apps.App>) {
+        appsCard.removeAllViews()
         if (sorted.isEmpty()) appsCard.addView(ui.text("Nicio aplicație de mesagerie găsită. Apasă „Arată toate aplicațiile”.", 13f, 500, G.MUTE)
             .apply { setPadding(0, ui.dp(10), 0, 0) })
         sorted.forEach { a ->
-            val on = a.pkg in sel
+            val check = ui.text("", 16f, 800, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(ui.dp(26), ui.dp(26))
+            }
+            fun paint() {
+                val on = a.pkg in prefs.apps
+                check.text = if (on) "✓" else ""
+                check.background = ui.round(if (on) G.BLUE else Color.WHITE, 8, if (on) null else G.MUTE)
+            }
+            paint()
             appsCard.addView(ui.row().apply {
                 setPadding(0, ui.dp(8), 0, ui.dp(8))
                 addView(appIcon(a.pkg, 36))
                 addView(ui.text(a.label, 15f, 700).apply { layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) })
-                addView(ui.text(if (on) "✓" else "", 16f, 800, Color.WHITE).apply {
-                    gravity = Gravity.CENTER
-                    background = ui.round(if (on) G.BLUE else Color.WHITE, 8, if (on) null else G.MUTE)
-                    layoutParams = LinearLayout.LayoutParams(ui.dp(26), ui.dp(26))
-                })
+                addView(check)
                 isClickable = true
-                setOnClickListener { prefs.setApp(a.pkg, !on); MediaWatch.start(this@MainActivity); refresh() }
+                // Doar căsuța și antetul se schimbă, nu tot ecranul.
+                setOnClickListener {
+                    prefs.setApp(a.pkg, a.pkg !in prefs.apps); paint(); refreshHero()
+                    MediaWatch.startAsync(this@MainActivity)
+                }
             })
         }
         appsCard.addView(ui.link(if (prefs.showAllApps) "Arată doar mesageriile" else "Arată toate aplicațiile") {
             prefs.showAllApps = !prefs.showAllApps; refresh()
         })
-        body.addView(appsCard)
+    }
 
+    private fun settingsOptions() {
         body.addView(ui.section("Opțiuni"))
         val opt = ui.card().apply { setPadding(ui.dp(18), ui.dp(4), ui.dp(18), ui.dp(16)) }
         opt.addView(toggleRow("Recuperare pornită", null, prefs.enabled) { prefs.enabled = it })
@@ -508,7 +530,7 @@ class MainActivity : ComponentActivity() {
         opt.addView(toggleRow("Salvează poze, video și vocale", "WhatsApp, WhatsApp Business, Telegram, Viber", prefs.saveMedia) {
             prefs.saveMedia = it
             if (it && !MediaWatch.hasAccess(this)) askFiles()
-            MediaWatch.start(this)
+            MediaWatch.startAsync(this)
         })
         opt.addView(toggleRow("Salvează statusurile WhatsApp", "Statusurile pe care le vezi rămân și după 24 h", prefs.saveStatuses) {
             prefs.saveStatuses = it

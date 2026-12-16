@@ -3,7 +3,9 @@ package com.gnitia.recover
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import androidx.core.graphics.drawable.toBitmap
 
 /** Numele și pictogramele aplicațiilor instalate. */
 object Apps {
@@ -12,23 +14,33 @@ object Apps {
     private val labels = HashMap<String, String>()
     private val icons = HashMap<String, Drawable?>()
 
-    fun label(ctx: Context, pkg: String): String = labels.getOrPut(pkg) {
+    fun label(ctx: Context, pkg: String): String = synchronized(labels) { labels.getOrPut(pkg) {
         try {
             val pm = ctx.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
         } catch (_: Exception) { Known.apps[pkg] ?: pkg }
+    } }
+
+    /** Pictogramă mică (96 px), păstrată în memorie: se desenează instant. */
+    fun icon(ctx: Context, pkg: String): Drawable? = synchronized(icons) {
+        icons.getOrPut(pkg) {
+            try {
+                val px = (40 * ctx.resources.displayMetrics.density).toInt().coerceIn(48, 128)
+                BitmapDrawable(ctx.resources, ctx.packageManager.getApplicationIcon(pkg).toBitmap(px, px))
+            } catch (_: Exception) { null }
+        }
     }
 
-    fun icon(ctx: Context, pkg: String): Drawable? = icons.getOrPut(pkg) {
-        try { ctx.packageManager.getApplicationIcon(pkg) } catch (_: Exception) { null }
-    }
+    @Volatile private var allCache: List<App>? = null
 
     fun installed(ctx: Context, pkg: String) = try {
         ctx.packageManager.getApplicationInfo(pkg, 0); true
     } catch (_: PackageManager.NameNotFoundException) { false }
 
     /** Toate aplicațiile cu pictogramă pe ecran, fără aplicația noastră. */
-    fun launchable(ctx: Context): List<App> {
+    fun launchable(ctx: Context): List<App> = allCache ?: loadLaunchable(ctx).also { allCache = it }
+
+    private fun loadLaunchable(ctx: Context): List<App> {
         val pm = ctx.packageManager
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return pm.queryIntentActivities(i, 0).map { it.activityInfo.packageName }.distinct()
