@@ -1,4 +1,8 @@
+<p align="center"><img src="docs/logo.png" width="128" alt="Gnitia Recover"></p>
+
 # Gnitia Recover
+
+🇷🇴 Română · 🇬🇧 English · 🇫🇷 Français · 🇮🇹 Italiano · 🇩🇪 Deutsch · 🇪🇸 Español · 🇸🇦 العربية · 🇷🇺 Русский
 
 Aplicație Android **gratuită și open source** care păstrează, **local pe telefonul tău**, mesajele pe care le primești,
 ca să le poți revedea chiar dacă expeditorul le **șterge** sau le **modifică**.
@@ -16,11 +20,20 @@ ca să le poți revedea chiar dacă expeditorul le **șterge** sau le **modific�
 - **Excluderi**: ignoră grupurile sau anumite conversații.
 - **Copie de siguranță** `.zip` și restaurare pe un telefon nou.
 - Deblocare cu **amprentă / față** sau cod PIN; curățare automată (30 / 90 / 365 zile).
+- **8 limbi** (română, engleză, franceză, italiană, germană, spaniolă, arabă, rusă), alese din aplicație; **temă întunecată**.
+- **Ghid de pornire** pas cu pas, cu sfaturi pentru bateria fiecărui producător (Xiaomi, Huawei, Samsung, OPPO, vivo…).
+- **Alertă dacă serviciul se oprește** și, opțional, serviciu permanent care ține aplicația pornită.
+- **Răspunde din aplicație** (prin butonul „Răspunde” al notificării, cât timp aceasta există).
+- **Alerte pe cuvinte cheie**, **statistici** (cine șterge cel mai des, ștergeri pe ore, mesaje pe aplicație).
+- **Dosare suplimentare urmărite**, **poze afișate în conversație**, **filtre de căutare** (aplicație, perioadă, doar cu șterse).
+- **Widget** cu ultimele mesaje șterse; **conversații fixate și blocate** (text ascuns peste tot, deblocare cu amprenta / codul).
+- **Copie automată** zilnică / săptămânală, opțional **criptată AES-256** cu parolă; export **HTML** și **PDF**.
+- **Istoricul tuturor notificărilor** (oprit implicit) și **ascunderea notificărilor** aplicațiilor alese.
 
 ## Confidențialitate
 - **Fără Internet**: aplicația nu are permisiunea de acces la rețea; nicio dată nu părăsește telefonul.
 - Fără reclame, fără statistici, fără conturi, fără servicii terțe.
-- Detalii: [PRIVACY.md](PRIVACY.md).
+- Detalii: [PRIVACY.md](PRIVACY.md) · English: [PRIVACY.en.md](PRIVACY.en.md).
 
 ## Instalare
 1. Fila **[Releases](../../releases/latest)** → descarcă `GnitiaRecover.apk` pe telefon. *Aceasta este singura sursă oficială.*
@@ -42,12 +55,15 @@ aprobată de aceștia** și nu le accesează serverele sau conturile: folosește
 
 ## Licență
 Cod: [MIT](LICENSE). Numele și logo-ul „Gnitia” nu sunt incluse în licență: versiunile modificate trebuie să folosească alt nume și altă pictogramă.
-Componente terțe: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Termeni de utilizare: [TERMS.md](TERMS.md).
+Componente terțe: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Termeni de utilizare: [TERMS.md](TERMS.md) · English: [TERMS.en.md](TERMS.en.md).
+Versiunea în limba română a documentelor legale prevalează; traducerile sunt oferite pentru înțelegere.
 
 ## Pentru dezvoltatori
 - `Listener.kt` — serviciul de notificări: salvează mesajele, detectează ștergerile și modificările.
 - `MediaWatch.kt` / `Work.kt` — copiază fișierele media noi și observă ce dispare.
-- `Db.kt` — baza de date locală (SQLite). `Backup.kt` — copia `.zip`.
+- `Db.kt` — baza de date locală (SQLite). `Backup.kt` — copia `.zip` / `.grb` (criptată), manuală și automată.
+- `Lang.kt` — limba aleasă; textele sunt în `res/values*/strings.xml` (8 limbi).
+- `Onboard.kt`, `Health.kt`, `Replies.kt`, `RecentWidget.kt`, `Export.kt` — ghidul, verificarea serviciului, răspunsurile, widgetul, exportul.
 - `Legal.kt` — acordul de la prima pornire, termeni, licențe.
 - `MainActivity.kt` / `ChatActivity.kt` / `Ui.kt` — ecranele (stilul Gnitia, font Manrope).
 

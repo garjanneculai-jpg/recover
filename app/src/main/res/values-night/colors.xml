@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gnitia_bg">#0B1220</color>
+    <color name="w_bg">#151E2E</color>
+    <color name="w_ink">#E8EDF5</color>
+    <color name="w_mute">#93A1B8</color>
+</resources>

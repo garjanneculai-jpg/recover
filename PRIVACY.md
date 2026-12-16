@@ -1,6 +1,8 @@
 # Politica de confidențialitate — Gnitia Recover
 
-*Ultima actualizare: 16 decembrie 2026 · Versiunea 1*
+*Ultima actualizare: 16 decembrie 2026 · Versiunea 2*
+
+> Versiunea originală este cea în limba română; traducerea în engleză se află în `PRIVACY.en.md`. În caz de diferențe, prevalează versiunea română.
 
 ## Pe scurt
 - **Gnitia nu primește, nu vede și nu păstrează niciun fel de date.** Totul rămâne pe telefonul tău.
@@ -20,25 +22,37 @@ Doar dacă activezi funcțiile respective și doar pentru aplicațiile pe care l
 | Numele expeditorului, numele conversației, textul și ora mesajului | notificările primite pe telefonul tău | ca să vezi mesajele chiar dacă expeditorul le șterge sau le modifică |
 | Imaginile atașate notificărilor | notificările primite | idem |
 | Copii ale pozelor, video-urilor, mesajelor vocale, documentelor și statusurilor | dosarele media ale WhatsApp, WhatsApp Business, Telegram, Viber de pe telefonul tău | ca să le păstrezi chiar dacă originalul este șters |
-| Setările tale (aplicații bifate, cod PIN etc.) | tu | funcționarea aplicației |
+| Copii ale fișierelor din **dosarele suplimentare** alese de tine | dosarele respective de pe telefon | ca să le păstrezi chiar dacă originalul este șters |
+| **Istoricul tuturor notificărilor** (titlu, text, oră, aplicație) — *oprit implicit* | toate notificările primite pe telefon, de la orice aplicație | ca să poți citi o notificare închisă din greșeală |
+| Mesajele pe care le trimiți cu **Răspunde** din aplicație | tu | ca să apară în conversație |
+| Cuvintele cheie, conversațiile fixate / blocate / excluse, aplicațiile cu notificări ascunse | tu | funcționarea acestor opțiuni |
+| Setările tale (aplicații bifate, cod PIN, limbă, temă etc.) | tu | funcționarea aplicației |
+| Cheia derivată din parola copiilor (PBKDF2), **nu parola însăși** | tu | ca să poată fi făcute copii automate criptate |
 
 Aplicația **nu citește** conversațiile din interiorul altor aplicații, nu accesează conturile tale, nu se conectează la serverele WhatsApp, Meta, Telegram etc.
 
 ## 3. Permisiuni folosite
 - **Acces la notificări** — pentru a salva mesajele din notificările aplicațiilor bifate.
 - **Acces la toate fișierele** (opțional) — pentru a copia fișierele media primite.
-- **Notificări** — pentru a te anunța când un mesaj e șters sau modificat.
+- **Notificări** — pentru a te anunța când un mesaj e șters sau modificat, pentru alertele pe cuvinte și pentru starea serviciului.
 - **Amprentă / față** (opțional) — pentru a bloca aplicația. Datele biometrice rămân în sistemul Android; aplicația nu le vede.
 - **Ignorarea optimizării bateriei** (opțional) — ca Android să nu oprească aplicația.
+- **Serviciu în prim-plan** (opțional, oprit implicit) — o notificare permanentă care ține aplicația pornită.
+- **Pornire după repornirea telefonului** — doar pentru a reprograma verificările locale și widgetul.
+- **Răspuns la notificări** — folosește butonul „Răspunde” pe care aplicația de mesagerie îl pune în propria notificare; nu are acces la contul tău.
+
+Aplicația nu cere acces la Internet, la contacte, la locație, la microfon sau la cameră.
 
 ## 4. Unde și cât timp sunt păstrate
 - În memoria privată a aplicației, pe telefon. Nu intră în copiile de rezervă automate Google.
 - Cât timp alegi tu: „Mereu”, 30 zile, 90 zile sau 1 an (Setări → Păstrează istoricul).
-- **Copia de siguranță (.zip)** se creează doar când o ceri tu, în locul ales de tine (de exemplu Google Drive). De acolo, răspunderea pentru păstrarea ei îți aparține; fișierul nu este criptat — păstrează-l în siguranță.
+- **Copia de siguranță** se creează doar când o ceri tu sau, dacă activezi copia automată, periodic, în dosarul ales de tine (de exemplu un dosar sincronizat cu Google Drive). Se păstrează ultimele 3 copii automate. De acolo, răspunderea pentru păstrarea lor îți aparține.
+- Poți proteja copiile cu o **parolă** (criptare AES-256 cu verificarea integrității). Fără parolă, fișierul nu este criptat — păstrează-l în siguranță.
+- Widgetul de pe ecranul principal afișează ultimele mesaje șterse (fără textul conversațiilor blocate; fără niciun text dacă ai cod PIN sau amprentă ori dacă alegi asta).
 
 ## 5. Ștergerea datelor
-- Setări → „Șterge tot istoricul”, sau ștergerea unei conversații / a unui mesaj / a unui fișier.
-- Dezinstalarea aplicației șterge definitiv tot ce a salvat.
+- Setări → „Șterge tot istoricul”, sau ștergerea unei conversații / a unui mesaj / a unui fișier / a istoricului notificărilor.
+- Dezinstalarea aplicației șterge definitiv tot ce a salvat (copiile exportate în altă parte nu sunt afectate).
 
 ## 6. Datele altor persoane
 Mesajele salvate provin de la alte persoane. Aplicația este destinată **exclusiv uzului personal**, pe propriul telefon,
@@ -65,4 +79,7 @@ www.gnitia.com
 Gnitia Recover works **entirely offline**: it has no Internet permission, no ads, no analytics, no accounts.
 It stores, **only on your phone**, copies of the notifications (sender, chat name, text, time, attached images) of the apps
 you select, and optionally copies of received media files. The developer receives no data at all.
+Optional features (off unless you turn them on): a history of all notifications, extra watched folders, automatic backups
+(optionally AES-256 encrypted), a home-screen widget and a keep-alive notification.
 Delete everything at any time from Settings, or by uninstalling the app. For personal use only, on your own device, age 16+.
+The full English text is in `PRIVACY.en.md`; the Romanian version prevails.

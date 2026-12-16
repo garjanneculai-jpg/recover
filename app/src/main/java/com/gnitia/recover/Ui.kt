@@ -18,19 +18,32 @@ import android.widget.TextView
 
 /** Stilul Gnitia (ca Gnitia Maps / gnitia.com) : alb, albastru, butoane rotunjite, font Manrope. */
 object G {
-    val BG = Color.parseColor("#F2F3F5")
-    val CARD = Color.WHITE
-    val INK = Color.parseColor("#0F1A33")
-    val MUTE = Color.parseColor("#5B6B84")
-    val LINE = Color.parseColor("#E3E6EB")
-    val BLUE = Color.parseColor("#1A73E8")
-    val BLUE_SOFT = Color.parseColor("#E3EFFF")
-    val SOFT = Color.parseColor("#EEF2F8")
-    val GREEN = Color.parseColor("#16A34A")
-    val GREEN_SOFT = Color.parseColor("#E3F6EA")
-    val RED = Color.parseColor("#E5352B")
-    val RED_SOFT = Color.parseColor("#FDECEA")
-    val NAVY = Color.parseColor("#052EA6")
+    var dark = false
+        private set
+    var BG = 0; var CARD = 0; var INK = 0; var MUTE = 0; var LINE = 0; var BLUE = 0; var BLUE_SOFT = 0
+    var SOFT = 0; var GREEN = 0; var GREEN_SOFT = 0; var RED = 0; var RED_SOFT = 0; var NAVY = 0
+    init { palette(false) }
+
+    private fun palette(d: Boolean) {
+        fun c(light: String, night: String) = Color.parseColor(if (d) night else light)
+        dark = d
+        BG = c("#F2F3F5", "#0B1220"); CARD = c("#FFFFFF", "#151E2E"); INK = c("#0F1A33", "#E8EDF5")
+        MUTE = c("#5B6B84", "#93A1B8"); LINE = c("#E3E6EB", "#243046"); BLUE = c("#1A73E8", "#4C8DF6")
+        BLUE_SOFT = c("#E3EFFF", "#1A2B4A"); SOFT = c("#EEF2F8", "#1E293B"); GREEN = c("#16A34A", "#34D399")
+        GREEN_SOFT = c("#E3F6EA", "#10301F"); RED = c("#E5352B", "#F87171"); RED_SOFT = c("#FDECEA", "#3A1717")
+        NAVY = c("#052EA6", "#9CC0FF")
+    }
+
+    /** Tema aleasă: 0 = ca sistemul, 1 = luminoasă, 2 = întunecată. */
+    fun init(ctx: Context) {
+        val night = (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        palette(when (Prefs(ctx).theme) { 1 -> false; 2 -> true; else -> night })
+    }
+
+    /** Fereastră de dialog în tema aleasă. */
+    fun dialog(ctx: Context) = android.app.AlertDialog.Builder(ctx,
+        if (dark) android.R.style.Theme_Material_Dialog_Alert else android.R.style.Theme_Material_Light_Dialog_Alert)
 
     private val cache = HashMap<Int, Typeface>()
 

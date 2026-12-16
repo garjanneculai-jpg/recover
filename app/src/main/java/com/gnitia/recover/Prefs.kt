@@ -86,4 +86,46 @@ class Prefs(context: Context) {
     var lastScan: Long
         get() = sp.getLong("lastScan", 0)
         set(v) = sp.edit().putLong("lastScan", v).apply()
+
+    private fun bool(k: String, d: Boolean) = sp.getBoolean(k, d)
+    private fun setB(k: String, v: Boolean) = sp.edit().putBoolean(k, v).apply()
+    private fun set(k: String) = sp.getStringSet(k, emptySet())?.toSet() ?: emptySet()
+    private fun setS(k: String, v: Set<String>) = sp.edit().putStringSet(k, v).apply()
+    private fun str(k: String) = sp.getString(k, "") ?: ""
+    private fun setStr(k: String, v: String) = sp.edit().putString(k, v).apply()
+
+    /** Limba aleasă în aplicație ("" = limba telefonului). */
+    var lang: String get() = str("lang"); set(v) = setStr("lang", v)
+    /** 0 = ca telefonul, 1 = luminoasă, 2 = întunecată. */
+    var theme: Int get() = sp.getInt("theme", 0); set(v) = sp.edit().putInt("theme", v).apply()
+
+    var onboarded: Boolean get() = bool("onboarded", false); set(v) = setB("onboarded", v)
+    var onboardStep: Int get() = sp.getInt("onboardStep", 0); set(v) = sp.edit().putInt("onboardStep", v).apply()
+
+    /** Cuvinte care declanșează o alertă. */
+    var keywords: Set<String> get() = set("keywords"); set(v) = setS("keywords", v)
+    /** Conversații fixate sus / blocate („pachet␁nume”). */
+    var pinned: Set<String> get() = set("pinned"); set(v) = setS("pinned", v)
+    var locked: Set<String> get() = set("locked"); set(v) = setS("locked", v)
+    fun isLocked(pkg: String, convo: String) = key(pkg, convo) in locked
+    /** Dosare suplimentare urmărite (căi absolute). */
+    var folders: Set<String> get() = set("folders"); set(v) = setS("folders", v)
+    /** Aplicații ale căror notificări sunt ascunse după ce sunt salvate. */
+    var blocked: Set<String> get() = set("blocked"); set(v) = setS("blocked", v)
+    /** Istoricul tuturor notificărilor (oprit implicit). */
+    var allNotifs: Boolean get() = bool("allNotifs", false); set(v) = setB("allNotifs", v)
+
+    var keepAlive: Boolean get() = bool("keepAlive", false); set(v) = setB("keepAlive", v)
+    var healthAlerts: Boolean get() = bool("healthAlerts", true); set(v) = setB("healthAlerts", v)
+    var healthPending: Long get() = sp.getLong("healthPending", 0); set(v) = sp.edit().putLong("healthPending", v).apply()
+
+    var widgetPrivate: Boolean get() = bool("widgetPrivate", false); set(v) = setB("widgetPrivate", v)
+
+    /** Copie automată: dosarul ales (URI), la câte zile (0 = oprită), ultima copie. */
+    var backupTree: String get() = str("backupTree"); set(v) = setStr("backupTree", v)
+    var backupEvery: Int get() = sp.getInt("backupEvery", 0); set(v) = sp.edit().putInt("backupEvery", v).apply()
+    var lastBackup: Long get() = sp.getLong("lastBackup", 0); set(v) = sp.edit().putLong("lastBackup", v).apply()
+    /** Cheia derivată din parola copiilor (nu parola însăși). */
+    var bkSalt: String get() = str("bkSalt"); set(v) = setStr("bkSalt", v)
+    var bkKey: String get() = str("bkKey"); set(v) = setStr("bkKey", v)
 }

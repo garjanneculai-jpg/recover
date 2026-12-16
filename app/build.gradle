@@ -45,6 +45,8 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     buildFeatures { buildConfig true }
+    // Doar limbile traduse ale aplicației (nu și cele ale bibliotecilor).
+    androidResources { localeFilters += ['en', 'ro', 'fr', 'it', 'de', 'es', 'ar', 'ru'] }
 }
 
 dependencies {
@@ -56,7 +58,7 @@ dependencies {
 // Documentele legale din rădăcina depozitului sunt incluse în aplicație (assets/legal/), ca să existe o singură versiune.
 def legalOut = layout.buildDirectory.dir('generated/legal')
 tasks.register('copyLegal', Copy) {
-    from(rootProject.projectDir) { include 'TERMS.md', 'PRIVACY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md' }
+    from(rootProject.projectDir) { include 'TERMS.md', 'PRIVACY.md', 'TERMS.en.md', 'PRIVACY.en.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md' }
     into legalOut.map { it.dir('legal') }
 }
 android.sourceSets.main.assets.srcDir(legalOut)

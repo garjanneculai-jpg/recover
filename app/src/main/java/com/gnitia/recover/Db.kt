@@ -20,13 +20,21 @@ data class Convo(
     val count: Int, val deletedCount: Int, val group: Boolean,
 )
 
+/** O notificare oarecare (istoricul tuturor notificărilor). */
+data class Notif(val id: Long, val pkg: String, val title: String, val text: String, val ts: Long)
+
+data class Stats(
+    val total: Int, val deleted: Int, val edited: Int, val media: Int, val mediaDeleted: Int, val deletedWeek: Int,
+    val perApp: List<Triple<String, Int, Int>>, val topDeleters: List<Triple<String, String, Int>>, val byHour: IntArray,
+)
+
 data class Media(
     val id: Long, val pkg: String, val path: String, val orig: String, val name: String,
     val kind: String, val ts: Long, val size: Long, val deleted: Boolean,
 )
 
 /** Baza de date locală (rămâne doar pe telefon). */
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 2) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 3) {
 
     init { setWriteAheadLoggingEnabled(true) }
 
@@ -53,6 +61,13 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
             orig TEXT NOT NULL UNIQUE, name TEXT NOT NULL, kind TEXT NOT NULL, ts INTEGER NOT NULL,
             size INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)""")
         db.execSQL("CREATE INDEX media_t ON media(ts)")
+        createNotif(db)
+    }
+
+    private fun createNotif(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS notif(id INTEGER PRIMARY KEY AUTOINCREMENT, pkg TEXT NOT NULL,
+            title TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS notif_t ON notif(ts)")
     }
 
     private fun createEdits(db: SQLiteDatabase) {
@@ -65,6 +80,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
             db.execSQL("ALTER TABLE msg ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")
             createEdits(db)
         }
+        if (oldVersion < 3) createNotif(db)
     }
 
     // ---------------- Mesaje ----------------
@@ -121,14 +137,18 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
     fun deleted(limit: Int = 300) =
         list("SELECT $cols FROM msg WHERE deleted=1 ORDER BY deleted_at DESC LIMIT $limit")
 
-    fun conversations(query: String = ""): List<Convo> {
-        val q = "%${query.trim()}%"
-        val where = if (query.isBlank()) "" else "WHERE convo LIKE ? OR sender LIKE ? OR text LIKE ?"
-        val args = if (query.isBlank()) emptyArray() else arrayOf(q, q, q)
+    /** Conversațiile, cu filtre: text, aplicație, perioadă (de la `since`), doar cele cu mesaje șterse. */
+    fun conversations(query: String = "", pkg: String? = null, since: Long = 0, onlyDeleted: Boolean = false): List<Convo> {
+        val conds = ArrayList<String>(); val args = ArrayList<String>()
+        if (query.isNotBlank()) { val q = "%${query.trim()}%"; conds.add("(convo LIKE ? OR sender LIKE ? OR text LIKE ?)"); args += listOf(q, q, q) }
+        if (pkg != null) { conds.add("pkg=?"); args.add(pkg) }
+        if (since > 0) { conds.add("ts>=?"); args.add(since.toString()) }
+        val where = if (conds.isEmpty()) "" else "WHERE " + conds.joinToString(" AND ")
+        val having = if (onlyDeleted) "HAVING SUM(deleted)>0" else ""
         return readableDatabase.rawQuery(
             """SELECT pkg, convo, MAX(ts) AS last, COUNT(*), SUM(deleted), MAX(grp),
                (SELECT text FROM msg m2 WHERE m2.pkg=msg.pkg AND m2.convo=msg.convo ORDER BY ts DESC, id DESC LIMIT 1)
-               FROM msg $where GROUP BY pkg, convo ORDER BY last DESC LIMIT 400""", args
+               FROM msg $where GROUP BY pkg, convo $having ORDER BY last DESC LIMIT 400""", args.toTypedArray()
         ).use { c ->
             buildList {
                 while (c.moveToNext()) add(Convo(c.getString(0), c.getString(1), c.getString(6) ?: "", c.getLong(2),
@@ -136,6 +156,10 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
             }
         }
     }
+
+    /** Aplicațiile care au conversații salvate. */
+    fun convoApps(): List<String> =
+        readableDatabase.rawQuery("SELECT DISTINCT pkg FROM msg", null).use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } }
 
     fun deleteConvo(pkg: String, convo: String) {
         writableDatabase.delete("edits", "msg_id IN (SELECT id FROM msg WHERE pkg=? AND convo=?)", arrayOf(pkg, convo))
@@ -210,12 +234,53 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
         writableDatabase.update("media", ContentValues().apply { put("deleted", 1) }, "id=?", arrayOf(id.toString()))
     }
 
-    /** Mesajul vocal salvat cel mai apropiat în timp (±3 min) de un mesaj „🎤”. */
-    fun voiceNear(pkg: String, ts: Long): Media? =
+    /** Fișierul salvat cel mai apropiat în timp (±3 min) de un mesaj „🎤” sau „📷”. */
+    fun near(pkg: String, ts: Long, kind: String): Media? =
         readableDatabase.rawQuery(
-            "SELECT $mcols FROM media WHERE pkg=? AND kind='voice' AND ts BETWEEN ? AND ? ORDER BY ABS(ts-?) LIMIT 1",
-            arrayOf(pkg, (ts - 180_000).toString(), (ts + 180_000).toString(), ts.toString())
+            "SELECT $mcols FROM media WHERE pkg=? AND kind=? AND ts BETWEEN ? AND ? ORDER BY ABS(ts-?) LIMIT 1",
+            arrayOf(pkg, kind, (ts - 180_000).toString(), (ts + 180_000).toString(), ts.toString())
         ).use { if (it.moveToFirst()) it.media() else null }
+
+    // ---------------- Statistici ----------------
+
+    private fun int(sql: String) = readableDatabase.rawQuery(sql, null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
+    fun stats(): Stats {
+        val r = readableDatabase
+        val perApp = r.rawQuery("SELECT pkg, COUNT(*), SUM(deleted) FROM msg GROUP BY pkg ORDER BY 2 DESC LIMIT 12", null)
+            .use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getInt(1), c.getInt(2))) } }
+        val top = r.rawQuery("""SELECT pkg, sender, COUNT(*) FROM msg WHERE deleted=1 AND mine=0 AND text!=?
+            GROUP BY pkg, sender ORDER BY 3 DESC LIMIT 10""", arrayOf(UNKNOWN))
+            .use { c -> buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getString(1), c.getInt(2))) } }
+        val hours = IntArray(24)
+        r.rawQuery("SELECT CAST(strftime('%H', deleted_at/1000, 'unixepoch', 'localtime') AS INTEGER), COUNT(*) FROM msg WHERE deleted=1 GROUP BY 1", null)
+            .use { c -> while (c.moveToNext()) { val h = c.getInt(0); if (h in 0..23) hours[h] = c.getInt(1) } }
+        val week = System.currentTimeMillis() - 7 * 86_400_000L
+        return Stats(int("SELECT COUNT(*) FROM msg"), int("SELECT COUNT(*) FROM msg WHERE deleted=1"),
+            int("SELECT COUNT(*) FROM msg WHERE edited=1"), int("SELECT COUNT(*) FROM media"),
+            int("SELECT COUNT(*) FROM media WHERE deleted=1"), int("SELECT COUNT(*) FROM msg WHERE deleted=1 AND deleted_at>=$week"),
+            perApp, top, hours)
+    }
+
+    // ---------------- Toate notificările ----------------
+
+    fun putNotif(pkg: String, title: String, text: String, ts: Long) {
+        val dup = readableDatabase.rawQuery("SELECT 1 FROM notif WHERE pkg=? AND title=? AND text=? AND ts>=? LIMIT 1",
+            arrayOf(pkg, title, text, (ts - 120_000).toString())).use { it.moveToFirst() }
+        if (dup) return
+        writableDatabase.insert("notif", null, ContentValues().apply {
+            put("pkg", pkg); put("title", title); put("text", text); put("ts", ts)
+        })
+    }
+
+    fun notifs(query: String = "", limit: Int = 500): List<Notif> {
+        val q = "%${query.trim()}%"
+        val (w, a) = if (query.isBlank()) "1" to emptyArray<String>() else "(title LIKE ? OR text LIKE ?)" to arrayOf(q, q)
+        return readableDatabase.rawQuery("SELECT id, pkg, title, text, ts FROM notif WHERE $w ORDER BY ts DESC LIMIT $limit", a)
+            .use { c -> buildList { while (c.moveToNext()) add(Notif(c.getLong(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4))) } }
+    }
+
+    fun clearNotifs() { writableDatabase.delete("notif", null, null) }
 
     /** Scrie tot din jurnalul WAL în fișierul principal (înainte de copie). */
     fun checkpoint() { writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { it.moveToFirst() } }
@@ -252,6 +317,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
         writableDatabase.delete("edits", "msg_id IN (SELECT id FROM msg WHERE ts<?)", arrayOf(before.toString()))
         writableDatabase.delete("msg", "ts<?", arrayOf(before.toString()))
         writableDatabase.delete("media", "ts<?", arrayOf(before.toString()))
+        writableDatabase.delete("notif", "ts<?", arrayOf(before.toString()))
         return files
     }
 
@@ -259,5 +325,6 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null
         writableDatabase.delete("edits", null, null)
         writableDatabase.delete("msg", null, null)
         writableDatabase.delete("media", null, null)
+        writableDatabase.delete("notif", null, null)
     }
 }

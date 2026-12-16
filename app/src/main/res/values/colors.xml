@@ -2,4 +2,7 @@
 <resources>
     <color name="ic_bg">#052EA6</color>
     <color name="gnitia_bg">#F2F3F5</color>
+    <color name="w_bg">#FFFFFF</color>
+    <color name="w_ink">#0F1A33</color>
+    <color name="w_mute">#5B6B84</color>
 </resources>

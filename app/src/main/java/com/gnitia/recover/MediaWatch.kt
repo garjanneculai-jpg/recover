@@ -25,10 +25,14 @@ object MediaWatch {
 
     private fun ext() = Environment.getExternalStorageDirectory()
 
-    /** (pachet, dosar) pentru fiecare sursă. */
-    fun roots(): List<Pair<String, File>> {
+    /** Dosarele adăugate de utilizator au „pachetul” dir:<cale>. */
+    const val DIR = "dir:"
+
+    /** (pachet, dosar) pentru fiecare sursă, plus dosarele alese de utilizator. */
+    fun roots(ctx: Context? = null): List<Pair<String, File>> {
         val e = ext()
-        return listOf(
+        val custom = ctx?.let { Prefs(it).folders.map { f -> DIR + f to File(f) } } ?: emptyList()
+        return custom + listOf(
             "com.whatsapp" to File(e, "Android/media/com.whatsapp/WhatsApp/Media"),
             "com.whatsapp" to File(e, "WhatsApp/Media"),
             "com.whatsapp.w4b" to File(e, "Android/media/com.whatsapp.w4b/WhatsApp Business/Media"),
@@ -39,6 +43,16 @@ object MediaWatch {
             "com.viber.voip" to File(e, "Android/media/com.viber.voip/Viber"),
         )
     }
+
+    private fun wanted(p: Prefs, pkg: String) = pkg.startsWith(DIR) || pkg in p.apps
+
+    /** Calea pe disc a unui dosar ales cu selectorul Android (content://…/tree/primary:Download → /storage/emulated/0/Download). */
+    fun treeToPath(uri: android.net.Uri): String? = try {
+        val id = android.provider.DocumentsContract.getTreeDocumentId(uri)
+        val vol = id.substringBefore(':'); val rel = id.substringAfter(':', "")
+        val base = if (vol.equals("primary", true)) ext().path else "/storage/$vol"
+        if (rel.isEmpty()) base else "$base/$rel"
+    } catch (_: Exception) { null }
 
     fun watches(pkg: String) = roots().any { it.first == pkg }
 
@@ -70,8 +84,8 @@ object MediaWatch {
         if (!p.saveMedia || !hasAccess(app)) return
         val mask = FileObserver.CLOSE_WRITE or FileObserver.MOVED_TO or FileObserver.CREATE or
             FileObserver.DELETE or FileObserver.MOVED_FROM
-        for ((pkg, root) in roots()) {
-            if (pkg !in p.apps || !root.isDirectory) continue
+        for ((pkg, root) in roots(app)) {
+            if (!wanted(p, pkg) || !root.isDirectory) continue
             dirs(root, 2).forEach { d ->
                 val o = object : FileObserver(d.path, mask) {
                     override fun onEvent(event: Int, path: String?) { scanSoon(app) }
@@ -121,8 +135,8 @@ object MediaWatch {
         val since = if (p.lastScan == 0L) now - 2 * 86_400_000L else p.lastScan - 30 * 60_000L
         val maxBytes = p.maxMediaMb * 1024L * 1024L
 
-        for ((pkg, root) in roots()) {
-            if (pkg !in p.apps || !root.isDirectory) continue
+        for ((pkg, root) in roots(ctx)) {
+            if (!wanted(p, pkg) || !root.isDirectory) continue
             walk(root, 3) { f, status ->
                 if (status && !p.saveStatuses) return@walk
                 val lm = f.lastModified()
@@ -132,7 +146,8 @@ object MediaWatch {
                 if (len <= 0 || len > maxBytes) return@walk
                 if (now - lm < 1500) return@walk // încă se scrie
                 if (db.mediaSize(f.path) == len) return@walk
-                val dest = File(ctx.filesDir, "media/$pkg/${lm}_${f.name}").apply { parentFile?.mkdirs() }
+                val dirName = if (pkg.startsWith(DIR)) "folders/" + root.name else pkg
+                val dest = File(ctx.filesDir, "media/$dirName/${lm}_${f.name}").apply { parentFile?.mkdirs() }
                 try {
                     f.inputStream().use { i -> dest.outputStream().use { i.copyTo(it) } }
                     db.putMedia(pkg, dest.path, f.path, f.name, kindOf(f, status), lm, len)

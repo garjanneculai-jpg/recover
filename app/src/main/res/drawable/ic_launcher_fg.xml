@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Gnitia Recover: bulă de mesaj cu săgeata „înapoi în timp” -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <!-- bulă de mesaj -->
-    <path android:fillColor="#FFFFFF"
-        android:pathData="M34,32h40a8,8 0,0 1,8 8v24a8,8 0,0 1,-8 8H52l-12,10v-10h-6a8,8 0,0 1,-8 -8V40a8,8 0,0 1,8 -8z" />
-    <!-- săgeată de restaurare -->
-    <path android:strokeColor="#052EA6" android:strokeWidth="5" android:strokeLineCap="round"
-        android:fillColor="#00000000"
-        android:pathData="M45,52a9,9 0,1 0,4 -7.5" />
-    <path android:fillColor="#052EA6" android:pathData="M42,39l9,3l-6,7z" />
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#47001A66" android:pathData="M41,27.5H67A13,13 0 0 1 80,40.5V63.5A13,13 0 0 1 67,76.5H51L38,86.5V76.5A13,13 0 0 1 28,63.5V40.5A13,13 0 0 1 41,27.5Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M41,25H67A13,13 0 0 1 80,38V61A13,13 0 0 1 67,74H51L38,84V74A13,13 0 0 1 28,61V38A13,13 0 0 1 41,25Z" />
+    <path android:strokeColor="#FF1A5BE0" android:strokeWidth="3.8" android:strokeLineCap="round" android:pathData="M42.96,44.13A12.5,12.5 0 1 1 42.41,54.68" />
+    <path android:fillColor="#FF1A5BE0" android:pathData="M40.80,48.19L39.19,41.00L47.67,45.50Z" />
+    <path android:strokeColor="#FF052EA6" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M54,42.5V50.5L59,54" />
 </vector>

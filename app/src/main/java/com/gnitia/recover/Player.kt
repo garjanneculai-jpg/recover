@@ -40,7 +40,7 @@ object Player {
             tick()
         } catch (e: Exception) {
             stop()
-            Toast.makeText(ctx, "Fișierul nu poate fi redat.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, ctx.getString(R.string.cant_play), Toast.LENGTH_SHORT).show()
         }
     }
 

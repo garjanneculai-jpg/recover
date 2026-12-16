@@ -5,7 +5,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -42,6 +41,8 @@ class Listener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         connected = true
+        Prefs(this).healthPending = 0
+        Health.cancel(this)
         MediaWatch.startAsync(this)
         Work.schedule(this)
     }
@@ -56,17 +57,40 @@ class Listener : NotificationListenerService() {
     private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        worker.execute { try { handle(sbn) } catch (e: Throwable) { Log.w("Recover", "notif", e) } }
+        worker.execute {
+            try { handle(sbn) } catch (e: Throwable) { Log.w("Recover", "notif", e) }
+            // Notificările aplicațiilor alese de utilizator sunt ascunse (după ce au fost salvate).
+            try {
+                val p = Prefs(this)
+                if (p.termsVersion >= Legal.VERSION && sbn.packageName in p.blocked && sbn.isClearable) cancelNotification(sbn.key)
+            } catch (_: Throwable) {}
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        worker.execute { Replies.removed(sbn.key) }
+    }
+
+    /** Istoricul tuturor notificărilor (doar dacă utilizatorul l-a pornit). */
+    private fun logAll(sbn: StatusBarNotification, n: Notification) {
+        val ex = n.extras
+        val title = ex.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+        val text = (ex.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: ex.getCharSequence(Notification.EXTRA_TEXT))
+            ?.toString()?.trim().orEmpty()
+        if (title.isEmpty() && text.isEmpty()) return
+        Db.get(this).putNotif(sbn.packageName, title, text, sbn.postTime)
     }
 
     private fun handle(sbn: StatusBarNotification) {
         val prefs = Prefs(this)
         val pkg = sbn.packageName
-        if (!prefs.enabled || pkg == packageName || pkg !in prefs.apps) return
         if (prefs.termsVersion < Legal.VERSION) return // nimic fără acordul utilizatorului
+        if (!prefs.enabled || pkg == packageName) return
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return
+        if (prefs.allNotifs) logAll(sbn, n)
+        if (pkg !in prefs.apps) return
         if (n.category in setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_PROGRESS,
                 Notification.CATEGORY_SERVICE, Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_MISSED_CALL)) return
 
@@ -80,14 +104,15 @@ class Listener : NotificationListenerService() {
         if (style != null && style.messages.isNotEmpty()) {
             val convo = Known.cleanTitle(style.conversationTitle?.toString() ?: title).ifEmpty { Apps.label(this, pkg) }
             val group = style.isGroupConversation
+            Replies.seen(pkg, convo, sbn.key, n)
             val current = ArrayList<Seen>()
             for (m in style.messages) {
                 val text = m.text?.toString()?.trim().orEmpty()
                 val mine = m.person == null
-                val sender = if (mine) "Tu" else m.person?.name?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: convo
+                val sender = if (mine) Show.ME else m.person?.name?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: convo
                 current.add(Seen(m.timestamp, sender))
                 if (text.isEmpty() && m.dataUri == null) continue
-                save(db, prefs, pkg, convo, sender, text.ifEmpty { "📷 Fotografie" }, m.timestamp, group, mine, m.dataUri, null, styled = true)
+                save(db, prefs, pkg, convo, sender, text.ifEmpty { Show.PHOTO }, m.timestamp, group, mine, m.dataUri, null, styled = true)
             }
             // Un mesaj care dispare din notificare (dar nu dintre cele vechi tăiate) = șters.
             val prev = lastSeen[sbn.key]
@@ -107,6 +132,7 @@ class Listener : NotificationListenerService() {
                 ?.toString()?.trim().orEmpty()
             if (title.isEmpty() || text.isEmpty()) return
             val convo = Known.cleanTitle(title)
+            Replies.seen(pkg, convo, sbn.key, n)
             val ts = if (n.`when` > 0) n.`when` else sbn.postTime
             @Suppress("DEPRECATION")
             val pic = ex.getParcelable<Bitmap>(Notification.EXTRA_PICTURE)
@@ -130,6 +156,7 @@ class Listener : NotificationListenerService() {
             else {
                 val id = db.insert(pkg, convo, sender, Db.UNKNOWN, ts, group, mine, deleted = true)
                 if (id > 0) Notifier.deleted(this, Msg(id, pkg, convo, sender, Db.UNKNOWN, ts, true, ts, null, group, mine))
+                RecentWidget.update(this)
             }
             return
         }
@@ -146,6 +173,7 @@ class Listener : NotificationListenerService() {
         }
         val id = db.insert(pkg, convo, sender, text, ts, group, mine)
         if (id <= 0) return
+        if (!mine) Notifier.keyword(this, prefs, Msg(id, pkg, convo, sender, text, ts, false, 0, null, group, false))
         val path = when {
             uri != null -> copyUri(uri, id)
             pic != null -> saveBitmap(pic, id)
@@ -157,6 +185,7 @@ class Listener : NotificationListenerService() {
     private fun deletedFound(db: Db, prefs: Prefs, m: Msg) {
         db.markDeleted(m.id)
         if (prefs.notifyDeleted && !m.mine) Notifier.deleted(this, m)
+        RecentWidget.update(this)
     }
 
     private fun dir() = File(filesDir, "media/notif").apply { mkdirs() }
@@ -172,7 +201,4 @@ class Listener : NotificationListenerService() {
         FileOutputStream(f).use { b.compress(Bitmap.CompressFormat.JPEG, 88, it) }
         f.absolutePath
     } catch (_: Throwable) { null }
-
-    @Suppress("unused")
-    private val sdk = Build.VERSION.SDK_INT
 }

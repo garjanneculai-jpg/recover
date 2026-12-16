@@ -14,7 +14,8 @@ object Apps {
     private val labels = HashMap<String, String>()
     private val icons = HashMap<String, Drawable?>()
 
-    fun label(ctx: Context, pkg: String): String = synchronized(labels) { labels.getOrPut(pkg) {
+    fun label(ctx: Context, pkg: String): String = if (pkg.startsWith(MediaWatch.DIR)) "📁 " + pkg.substringAfterLast('/')
+    else synchronized(labels) { labels.getOrPut(pkg) {
         try {
             val pm = ctx.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
@@ -22,7 +23,7 @@ object Apps {
     } }
 
     /** Pictogramă mică (96 px), păstrată în memorie: se desenează instant. */
-    fun icon(ctx: Context, pkg: String): Drawable? = synchronized(icons) {
+    fun icon(ctx: Context, pkg: String): Drawable? = if (pkg.startsWith(MediaWatch.DIR)) null else synchronized(icons) {
         icons.getOrPut(pkg) {
             try {
                 val px = (40 * ctx.resources.displayMetrics.density).toInt().coerceIn(48, 128)

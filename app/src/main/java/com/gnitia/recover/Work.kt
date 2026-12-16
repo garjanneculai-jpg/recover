@@ -9,11 +9,15 @@ import androidx.work.WorkerParameters
 import java.io.File
 import java.util.concurrent.TimeUnit
 
-/** La fiecare 15 minute: copiază fișierele noi (dacă a scăpat ceva) și curăță ce e prea vechi. */
+/** La fiecare 15 minute: fișiere noi, curățenie, verificarea serviciului, copia automată și widgetul. */
 class Work(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        MediaWatch.scan(applicationContext)
-        cleanup(applicationContext)
+        val ctx = applicationContext
+        MediaWatch.scan(ctx)
+        cleanup(ctx)
+        Health.check(ctx)
+        try { Backup.auto(ctx) } catch (_: Throwable) {}
+        RecentWidget.update(ctx)
         return Result.success()
     }
 
