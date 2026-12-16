@@ -21,7 +21,7 @@ import android.widget.TextView
 object Legal {
     /** Crește când termenii se schimbă: utilizatorul trebuie să accepte din nou. */
     const val VERSION = 1
-    const val SOURCE = "https://github.com/garjanneculai-jpg/recover"
+    const val SOURCE = "https://github.com/YBIKME/recover"
 
     fun accepted(ctx: Context) = Prefs(ctx).termsVersion >= VERSION
 
