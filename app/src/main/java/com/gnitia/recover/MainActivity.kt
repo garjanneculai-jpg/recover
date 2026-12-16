@@ -82,13 +82,14 @@ class MainActivity : ComponentActivity() {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
         }
-        val content = buildUi()
+        val content = if (Legal.accepted(this)) buildUi() else Legal.consentView(this) { recreate() }
         setContentView(content)
         ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
             val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        if (!Legal.accepted(this)) return
         Lock.require(this, ui) { ready = true; refresh() }
     }
 
@@ -742,6 +743,19 @@ class MainActivity : ComponentActivity() {
             "Dacă expeditorul îl șterge, copia rămâne aici. Nu poate recupera mesaje șterse înainte de instalare și nici " +
             "mesaje dintr-un chat deschis pe ecran (atunci nu apare nicio notificare). Totul rămâne doar pe telefonul tău.",
             12f, 500, G.MUTE).apply { setPadding(ui.dp(6), ui.dp(14), ui.dp(6), 0) })
+
+        body.addView(ui.section("Despre"))
+        val about = ui.card()
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (_: Exception) { "" }
+        about.addView(ui.text("Gnitia Recover $ver", 16f, 800))
+        about.addView(ui.text("Aplicație gratuită și open source (licența MIT). Funcționează fără Internet: nicio dată nu părăsește telefonul.",
+            13f, 500, G.MUTE).apply { setPadding(0, ui.dp(4), 0, ui.dp(4)) })
+        about.addView(ui.link("📄  Termeni și condiții") { Legal.terms(this) })
+        about.addView(ui.link("🔒  Politica de confidențialitate") { Legal.privacy(this) })
+        about.addView(ui.link("⚖️  Licențe") { Legal.licenses(this) })
+        about.addView(ui.link("💻  Cod sursă și descărcări oficiale (GitHub)") { Legal.openSource(this) })
+        about.addView(ui.text(Legal.TRADEMARKS, 11f, 500, G.MUTE).apply { setPadding(0, ui.dp(12), 0, 0) })
+        body.addView(about)
     }
 
     private fun choice(opts: List<Pair<Int, String>>, cur: Int, set: (Int) -> Unit) = ui.row().apply {

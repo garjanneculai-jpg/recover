@@ -15,22 +15,28 @@ android {
         versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
     }
 
+    // Cheia de semnare NU e în depozit: vine din secretele GitHub (RECOVER_KEYSTORE, RECOVER_KEYSTORE_PASSWORD).
+    // Aceeași cheie la fiecare versiune: actualizările se instalează peste cea veche fără să pierzi nimic.
+    def ksFile = System.getenv('RECOVER_KEYSTORE_FILE')
+    def ksPass = System.getenv('RECOVER_KEYSTORE_PASSWORD')
+    def hasKey = ksFile && ksPass && file(ksFile).exists()
+
     signingConfigs {
-        // Cheie fixă: versiunile noi se instalează peste cea veche fără să pierzi mesajele salvate.
-        perso {
-            storeFile file('recover.jks')
-            storePassword 'gnitia-recover'
-            keyAlias 'recover'
-            keyPassword 'gnitia-recover'
+        if (hasKey) {
+            release {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias 'recover'
+                keyPassword ksPass
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.perso
+            if (hasKey) signingConfig signingConfigs.release
         }
-        debug { signingConfig signingConfigs.perso }
     }
 
     compileOptions {
@@ -46,3 +52,12 @@ dependencies {
     implementation 'androidx.activity:activity-ktx:1.9.3'
     implementation 'androidx.work:work-runtime-ktx:2.9.1'
 }
+
+// Documentele legale din rădăcina depozitului sunt incluse în aplicație (assets/legal/), ca să existe o singură versiune.
+def legalOut = layout.buildDirectory.dir('generated/legal')
+tasks.register('copyLegal', Copy) {
+    from(rootProject.projectDir) { include 'TERMS.md', 'PRIVACY.md', 'LICENSE', 'THIRD_PARTY_NOTICES.md' }
+    into legalOut.map { it.dir('legal') }
+}
+android.sourceSets.main.assets.srcDir(legalOut)
+preBuild.dependsOn('copyLegal')

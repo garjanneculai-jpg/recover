@@ -63,6 +63,7 @@ class Listener : NotificationListenerService() {
         val prefs = Prefs(this)
         val pkg = sbn.packageName
         if (!prefs.enabled || pkg == packageName || pkg !in prefs.apps) return
+        if (prefs.termsVersion < Legal.VERSION) return // nimic fără acordul utilizatorului
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         if (n.flags and Notification.FLAG_ONGOING_EVENT != 0) return

@@ -1,40 +1,55 @@
 # Gnitia Recover
 
-Aplicație Android care păstrează mesajele **șterse** de alții pe WhatsApp, Messenger, Instagram, TikTok, Telegram, Signal, Viber, Snapchat etc.
+Aplicație Android **gratuită și open source** care păstrează, **local pe telefonul tău**, mesajele pe care le primești,
+ca să le poți revedea chiar dacă expeditorul le **șterge** sau le **modifică**.
 
-- Salvează fiecare mesaj primit, din notificare, chiar în momentul în care ajunge.
-- Când cineva îl șterge („Acest mesaj a fost șters” / „a anulat trimiterea unui mesaj”), tu vezi **textul original**, marcat cu roșu.
-- **Notificare imediată**: „🗑 Ion a șters un mesaj: …”.
-- **Poze, video, mesaje vocale, documente** (WhatsApp, WhatsApp Business, Telegram, Viber): copiate automat; dacă originalul dispare, copia rămâne și e marcată „ȘTERS”.
+> ⚠️ **Folosește aplicația doar pe propriul telefon.** Instalarea pe telefonul altcuiva fără acordul lui, ca să-i citești mesajele,
+> este interzisă și poate fi infracțiune (art. 302 Cod penal). Vezi [Termenii](TERMS.md).
+
+## Funcții
+- **Mesaje șterse**: textul original rămâne vizibil, marcat cu roșu, cu notificare „🗑 X a șters un mesaj”.
+- **Mesaje modificate**: vezi textul de dinainte, cu istoric și notificare.
+- **Poze, video, mesaje vocale, documente** primite pe WhatsApp, WhatsApp Business, Telegram, Viber: copiate automat; dacă originalul dispare, copia rămâne.
 - **Statusurile WhatsApp** pe care le vezi rămân și după 24 h.
-- Alegi tu aplicațiile: la instalare bifează singură mesageriile găsite pe telefon; poți bifa **orice** aplicație („Arată toate aplicațiile”).
-- **Mesaje modificate**: vezi textul de dinainte (cu istoric și notificare).
-- **Mesaje vocale** ascultate direct în aplicație (și în conversație, lângă mesajul „🎤”).
+- **Mesaje vocale** ascultate direct în aplicație.
+- Alegi aplicațiile urmărite (meniul **Apps**): mesageriile găsite pe telefon sunt bifate automat; poți adăuga orice aplicație.
 - **Excluderi**: ignoră grupurile sau anumite conversații.
-- **Copie de siguranță** `.zip` (mesaje + fișiere) și restaurare pe un telefon nou.
-- Deblocare cu **amprentă / față** sau cod PIN.
-- Conversații cu căutare, filtru „doar șterse”, export text, curățare automată (30/90/365 zile).
-- Totul rămâne **doar pe telefonul tău** (nicio conexiune la internet).
+- **Copie de siguranță** `.zip` și restaurare pe un telefon nou.
+- Deblocare cu **amprentă / față** sau cod PIN; curățare automată (30 / 90 / 365 zile).
+
+## Confidențialitate
+- **Fără Internet**: aplicația nu are permisiunea de acces la rețea; nicio dată nu părăsește telefonul.
+- Fără reclame, fără statistici, fără conturi, fără servicii terțe.
+- Detalii: [PRIVACY.md](PRIVACY.md).
 
 ## Instalare
-1. Fila **Releases** → ultima versiune → descarcă `GnitiaRecover.apk` pe telefon.
+1. Fila **[Releases](../../releases/latest)** → descarcă `GnitiaRecover.apk` pe telefon. *Aceasta este singura sursă oficială.*
 2. Deschide fișierul și permite instalarea din această sursă.
-3. În aplicație: **Permite accesul la notificări** → activează Gnitia Recover.
-   Pe Android 13+, dacă butonul e gri: Setări → Aplicații → Gnitia Recover → ⋮ → **Permite setările restricționate**, apoi din nou.
-4. **Permite salvarea pozelor și vocalelor** → „Acces la toate fișierele” → activează.
-5. Setări → **Fără restricții de baterie** (important pe Xiaomi, Huawei, Samsung).
+3. Acceptă termenii la prima pornire, apoi **Permite accesul la notificări**.
+   Pe Android 13+, dacă butonul e gri: Setări → Aplicații → Gnitia Recover → ⋮ → **Permite setările restricționate**.
+4. Opțional: **Acces la toate fișierele** (pentru poze și vocale) și **Fără restricții de baterie** (Xiaomi, Huawei, Samsung).
 
-Fiecare modificare pe `main` compilează o versiune nouă (GitHub Actions) și o pune în Releases.
-Se instalează peste cea veche fără să pierzi mesajele salvate.
+Cerințe: Android 8.0 sau mai nou.
 
-## Limite (valabile pentru orice aplicație de acest tip)
-- Nu recuperează mesaje șterse **înainte** de instalare.
-- Nu vede mesajele dintr-un chat pe care îl ai deschis pe ecran (atunci nu apare notificare) sau dintr-un chat pus pe „silențios” fără notificări.
-- Pozele/vocalele se salvează doar dacă aplicația de mesagerie le descarcă (descărcare automată pornită).
-- Nu merge pe iPhone.
+## Limite
+Ca orice aplicație de acest tip, nu poate recupera: mesaje primite înainte de instalare, mesaje fără notificare
+(conversație deschisă pe ecran sau pusă pe silențios), fișiere nedescărcate, conținut „vizualizare unică”. Nu funcționează pe iPhone.
 
-## Cum funcționează
-- `Listener.kt`: serviciul de notificări — salvează mesajele și detectează ștergerile.
-- `MediaWatch.kt` / `Work.kt`: copiază fișierele noi din dosarele WhatsApp/Telegram și observă ce dispare.
-- `Db.kt`: baza de date locală (SQLite).
-- `MainActivity.kt` / `ChatActivity.kt` / `Ui.kt`: ecranele în stilul Gnitia (font Manrope).
+## Mărci
+WhatsApp, Messenger, Instagram, Facebook, TikTok, Telegram, Signal, Viber, Snapchat și celelalte nume de aplicații sunt mărci
+ale proprietarilor lor, menționate doar pentru a indica compatibilitatea. **Gnitia Recover nu este afiliată, sponsorizată sau
+aprobată de aceștia** și nu le accesează serverele sau conturile: folosește doar funcții publice ale sistemului Android.
+
+## Licență
+Cod: [MIT](LICENSE). Numele și logo-ul „Gnitia” nu sunt incluse în licență: versiunile modificate trebuie să folosească alt nume și altă pictogramă.
+Componente terțe: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Termeni de utilizare: [TERMS.md](TERMS.md).
+
+## Pentru dezvoltatori
+- `Listener.kt` — serviciul de notificări: salvează mesajele, detectează ștergerile și modificările.
+- `MediaWatch.kt` / `Work.kt` — copiază fișierele media noi și observă ce dispare.
+- `Db.kt` — baza de date locală (SQLite). `Backup.kt` — copia `.zip`.
+- `Legal.kt` — acordul de la prima pornire, termeni, licențe.
+- `MainActivity.kt` / `ChatActivity.kt` / `Ui.kt` — ecranele (stilul Gnitia, font Manrope).
+
+Fiecare modificare pe `main` compilează o versiune nouă (GitHub Actions) și o publică în Releases.
+Semnarea folosește secretele depozitului — vezi [SIGNING.md](SIGNING.md).

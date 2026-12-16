@@ -74,6 +74,11 @@ class Prefs(context: Context) {
         fun split(k: String) = k.substringBefore('\u0001') to k.substringAfter('\u0001')
     }
 
+    /** Versiunea termenilor acceptată (0 = încă neacceptați). */
+    var termsVersion: Int
+        get() = sp.getInt("termsVersion", 0)
+        set(v) = sp.edit().putInt("termsVersion", v).apply()
+
     var showAllApps: Boolean
         get() = sp.getBoolean("showAllApps", false)
         set(v) = sp.edit().putBoolean("showAllApps", v).apply()

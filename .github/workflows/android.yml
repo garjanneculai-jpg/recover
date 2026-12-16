@@ -23,8 +23,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - name: Cheia de semnare (din secretele depozitului)
+        env:
+          RECOVER_KEYSTORE: ${{ secrets.RECOVER_KEYSTORE }}
+        run: |
+          if [ -z "$RECOVER_KEYSTORE" ]; then
+            echo "::error::Lipsește secretul RECOVER_KEYSTORE (Settings → Secrets and variables → Actions). Vezi SIGNING.md."
+            exit 1
+          fi
+          echo "$RECOVER_KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
       - name: Compiler
+        env:
+          RECOVER_KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          RECOVER_KEYSTORE_PASSWORD: ${{ secrets.RECOVER_KEYSTORE_PASSWORD }}
         run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Șterge cheia
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
       - name: Renommer
         run: cp app/build/outputs/apk/release/app-release.apk GnitiaRecover.apk
       - name: Publier dans « Releases »
@@ -33,4 +48,5 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Gnitia Recover 1.0.${{ github.run_number }}
           files: GnitiaRecover.apk
+          body_path: RELEASE_NOTES.md
           make_latest: true

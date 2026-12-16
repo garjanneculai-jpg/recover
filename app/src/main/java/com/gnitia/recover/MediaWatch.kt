@@ -114,7 +114,7 @@ object MediaWatch {
 
     private fun doScan(ctx: Context) {
         val p = Prefs(ctx)
-        if (!p.enabled || !p.saveMedia || !hasAccess(ctx)) return
+        if (!p.enabled || !p.saveMedia || !hasAccess(ctx) || p.termsVersion < Legal.VERSION) return
         val db = Db.get(ctx)
         val now = System.currentTimeMillis()
         // Prima dată luăm ultimele 2 zile; apoi tot ce e mai nou decât ultima căutare (cu o marjă).
