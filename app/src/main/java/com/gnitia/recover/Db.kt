@@ -9,7 +9,11 @@ import android.database.sqlite.SQLiteOpenHelper
 data class Msg(
     val id: Long, val pkg: String, val convo: String, val sender: String, val text: String,
     val ts: Long, val deleted: Boolean, val deletedAt: Long, val image: String?, val group: Boolean, val mine: Boolean,
+    val edited: Boolean = false,
 )
+
+/** O versiune veche a unui mesaj modificat. */
+data class Edit(val text: String, val at: Long)
 
 data class Convo(
     val pkg: String, val convo: String, val lastText: String, val lastTs: Long,
@@ -22,13 +26,17 @@ data class Media(
 )
 
 /** Baza de date locală (rămâne doar pe telefon). */
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db", null, 1) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, DB_NAME, null, 2) {
 
     init { setWriteAheadLoggingEnabled(true) }
 
     companion object {
         @Volatile private var inst: Db? = null
         fun get(c: Context): Db = inst ?: synchronized(this) { inst ?: Db(c.applicationContext).also { inst = it } }
+        const val DB_NAME = "recover.db"
+
+        /** Închide baza (înainte de restaurarea unei copii). */
+        fun reset() = synchronized(this) { inst?.close(); inst = null }
         const val UNKNOWN = "⟨mesaj șters înainte ca aplicația să-l poată salva⟩"
     }
 
@@ -36,7 +44,8 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db",
         db.execSQL("""CREATE TABLE msg(id INTEGER PRIMARY KEY AUTOINCREMENT, pkg TEXT NOT NULL, convo TEXT NOT NULL,
             sender TEXT NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0,
             deleted_at INTEGER NOT NULL DEFAULT 0, image TEXT, grp INTEGER NOT NULL DEFAULT 0,
-            mine INTEGER NOT NULL DEFAULT 0, saved_at INTEGER NOT NULL)""")
+            mine INTEGER NOT NULL DEFAULT 0, saved_at INTEGER NOT NULL, edited INTEGER NOT NULL DEFAULT 0)""")
+        createEdits(db)
         db.execSQL("CREATE UNIQUE INDEX msg_u ON msg(pkg, convo, sender, ts, text)")
         db.execSQL("CREATE INDEX msg_c ON msg(pkg, convo, ts)")
         db.execSQL("CREATE INDEX msg_d ON msg(deleted, deleted_at)")
@@ -46,16 +55,26 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db",
         db.execSQL("CREATE INDEX media_t ON media(ts)")
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    private fun createEdits(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS edits(id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, text TEXT NOT NULL, ts INTEGER NOT NULL)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS edits_m ON edits(msg_id)")
+    }
+
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE msg ADD COLUMN edited INTEGER NOT NULL DEFAULT 0")
+            createEdits(db)
+        }
+    }
 
     // ---------------- Mesaje ----------------
 
     private fun Cursor.msg() = Msg(
         getLong(0), getString(1), getString(2), getString(3), getString(4), getLong(5),
-        getInt(6) == 1, getLong(7), getString(8), getInt(9) == 1, getInt(10) == 1,
+        getInt(6) == 1, getLong(7), getString(8), getInt(9) == 1, getInt(10) == 1, getInt(11) == 1,
     )
 
-    private val cols = "id, pkg, convo, sender, text, ts, deleted, deleted_at, image, grp, mine"
+    private val cols = "id, pkg, convo, sender, text, ts, deleted, deleted_at, image, grp, mine, edited"
 
     private fun list(sql: String, vararg args: String): List<Msg> =
         readableDatabase.rawQuery(sql, args).use { c -> buildList { while (c.moveToNext()) add(c.msg()) } }
@@ -119,8 +138,34 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db",
     }
 
     fun deleteConvo(pkg: String, convo: String) {
+        writableDatabase.delete("edits", "msg_id IN (SELECT id FROM msg WHERE pkg=? AND convo=?)", arrayOf(pkg, convo))
         writableDatabase.delete("msg", "pkg=? AND convo=?", arrayOf(pkg, convo))
     }
+
+    /** Mesajul `id` a fost modificat: păstrăm vechiul text în istoric. */
+    fun edit(id: Long, oldText: String, newText: String) {
+        val w = writableDatabase
+        w.beginTransaction()
+        try {
+            w.insert("edits", null, ContentValues().apply {
+                put("msg_id", id); put("text", oldText); put("ts", System.currentTimeMillis())
+            })
+            w.updateWithOnConflict("msg", ContentValues().apply { put("text", newText); put("edited", 1) },
+                "id=?", arrayOf(id.toString()), SQLiteDatabase.CONFLICT_IGNORE)
+            w.setTransactionSuccessful()
+        } finally { w.endTransaction() }
+    }
+
+    fun edits(id: Long): List<Edit> =
+        readableDatabase.rawQuery("SELECT text, ts FROM edits WHERE msg_id=? ORDER BY ts", arrayOf(id.toString()))
+            .use { c -> buildList { while (c.moveToNext()) add(Edit(c.getString(0), c.getLong(1))) } }
+
+    fun lastEdit(id: Long): Long =
+        readableDatabase.rawQuery("SELECT MAX(ts) FROM edits WHERE msg_id=?", arrayOf(id.toString()))
+            .use { if (it.moveToFirst()) it.getLong(0) else 0 }
+
+    fun edited(limit: Int = 300) =
+        list("SELECT $cols FROM msg WHERE edited=1 ORDER BY (SELECT MAX(ts) FROM edits WHERE msg_id=msg.id) DESC LIMIT $limit")
 
     fun deleteMsg(id: Long) { writableDatabase.delete("msg", "id=?", arrayOf(id.toString())) }
 
@@ -165,6 +210,33 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db",
         writableDatabase.update("media", ContentValues().apply { put("deleted", 1) }, "id=?", arrayOf(id.toString()))
     }
 
+    /** Mesajul vocal salvat cel mai apropiat în timp (±3 min) de un mesaj „🎤”. */
+    fun voiceNear(pkg: String, ts: Long): Media? =
+        readableDatabase.rawQuery(
+            "SELECT $mcols FROM media WHERE pkg=? AND kind='voice' AND ts BETWEEN ? AND ? ORDER BY ABS(ts-?) LIMIT 1",
+            arrayOf(pkg, (ts - 180_000).toString(), (ts + 180_000).toString(), ts.toString())
+        ).use { if (it.moveToFirst()) it.media() else null }
+
+    /** Scrie tot din jurnalul WAL în fișierul principal (înainte de copie). */
+    fun checkpoint() { writableDatabase.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use { it.moveToFirst() } }
+
+    /** După restaurare: căile salvate trebuie să înceapă cu dosarul actual al aplicației. */
+    fun fixPaths(filesDir: String) {
+        val w = writableDatabase
+        for ((t, col) in listOf("msg" to "image", "media" to "path")) {
+            val rows = ArrayList<Pair<Long, String>>()
+            w.rawQuery("SELECT id, $col FROM $t WHERE $col IS NOT NULL", null).use {
+                while (it.moveToNext()) rows.add(it.getLong(0) to it.getString(1))
+            }
+            for ((id, path) in rows) {
+                val i = path.indexOf("/media/")
+                if (i < 0) continue
+                val fixed = filesDir + path.substring(i)
+                if (fixed != path) w.update(t, ContentValues().apply { put(col, fixed) }, "id=?", arrayOf(id.toString()))
+            }
+        }
+    }
+
     fun removeMedia(id: Long) { writableDatabase.delete("media", "id=?", arrayOf(id.toString())) }
 
     fun mediaCount(where: String = "1"): Int =
@@ -177,12 +249,14 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "recover.db",
             .use { while (it.moveToNext()) files.add(it.getString(0)) }
         readableDatabase.rawQuery("SELECT path FROM media WHERE ts<?", arrayOf(before.toString()))
             .use { while (it.moveToNext()) files.add(it.getString(0)) }
+        writableDatabase.delete("edits", "msg_id IN (SELECT id FROM msg WHERE ts<?)", arrayOf(before.toString()))
         writableDatabase.delete("msg", "ts<?", arrayOf(before.toString()))
         writableDatabase.delete("media", "ts<?", arrayOf(before.toString()))
         return files
     }
 
     fun clearAll() {
+        writableDatabase.delete("edits", null, null)
         writableDatabase.delete("msg", null, null)
         writableDatabase.delete("media", null, null)
     }

@@ -8,7 +8,12 @@ Aplicație Android care păstrează mesajele **șterse** de alții pe WhatsApp, 
 - **Poze, video, mesaje vocale, documente** (WhatsApp, WhatsApp Business, Telegram, Viber): copiate automat; dacă originalul dispare, copia rămâne și e marcată „ȘTERS”.
 - **Statusurile WhatsApp** pe care le vezi rămân și după 24 h.
 - Alegi tu aplicațiile: la instalare bifează singură mesageriile găsite pe telefon; poți bifa **orice** aplicație („Arată toate aplicațiile”).
-- Conversații cu căutare, filtru „doar șterse”, export text, cod PIN la deschidere, curățare automată (30/90/365 zile).
+- **Mesaje modificate**: vezi textul de dinainte (cu istoric și notificare).
+- **Mesaje vocale** ascultate direct în aplicație (și în conversație, lângă mesajul „🎤”).
+- **Excluderi**: ignoră grupurile sau anumite conversații.
+- **Copie de siguranță** `.zip` (mesaje + fișiere) și restaurare pe un telefon nou.
+- Deblocare cu **amprentă / față** sau cod PIN.
+- Conversații cu căutare, filtru „doar șterse”, export text, curățare automată (30/90/365 zile).
 - Totul rămâne **doar pe telefonul tău** (nicio conexiune la internet).
 
 ## Instalare

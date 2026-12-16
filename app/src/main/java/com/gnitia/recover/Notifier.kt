@@ -47,6 +47,23 @@ object Notifier {
         try { NotificationManagerCompat.from(ctx).notify(m.id.toInt(), n) } catch (_: SecurityException) {}
     }
 
+    fun edited(ctx: Context, m: Msg, newText: String) {
+        if (!canPost(ctx) || !Prefs(ctx).notifyEdited) return
+        channels(ctx)
+        val who = if (m.group && m.sender != m.convo) "${m.sender} (${m.convo})" else m.sender
+        val pi = PendingIntent.getActivity(ctx, 500_000 + m.id.toInt(),
+            ChatActivity.intent(ctx, m.pkg, m.convo).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val body = "Înainte: ${m.text}\nAcum: $newText"
+        val n = NotificationCompat.Builder(ctx, CH)
+            .setSmallIcon(R.drawable.ic_notif).setColor(G.BLUE)
+            .setContentTitle("✏️ $who a modificat un mesaj · ${Apps.label(ctx, m.pkg)}")
+            .setContentText("Înainte: ${m.text}")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentIntent(pi).setAutoCancel(true).build()
+        try { NotificationManagerCompat.from(ctx).notify(500_000 + m.id.toInt(), n) } catch (_: SecurityException) {}
+    }
+
     fun mediaDeleted(ctx: Context, count: Int, pkg: String) {
         if (!canPost(ctx) || !Prefs(ctx).notifyDeleted) return
         channels(ctx)

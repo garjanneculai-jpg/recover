@@ -49,6 +49,31 @@ class Prefs(context: Context) {
         get() = sp.getString("pin", "") ?: ""
         set(v) = sp.edit().putString("pin", v).apply()
 
+    var notifyEdited: Boolean
+        get() = sp.getBoolean("notifyEdited", true)
+        set(v) = sp.edit().putBoolean("notifyEdited", v).apply()
+
+    /** Amprentă / față la deschidere. */
+    var bio: Boolean
+        get() = sp.getBoolean("bio", false)
+        set(v) = sp.edit().putBoolean("bio", v).apply()
+
+    var ignoreGroups: Boolean
+        get() = sp.getBoolean("ignoreGroups", false)
+        set(v) = sp.edit().putBoolean("ignoreGroups", v).apply()
+
+    /** Conversații care nu se mai salvează („pachet␁nume”). */
+    var excluded: Set<String>
+        get() = sp.getStringSet("excluded", emptySet())?.toSet() ?: emptySet()
+        set(v) = sp.edit().putStringSet("excluded", v).apply()
+
+    fun isExcluded(pkg: String, convo: String) = key(pkg, convo) in excluded
+
+    companion object {
+        fun key(pkg: String, convo: String) = "$pkg\u0001$convo"
+        fun split(k: String) = k.substringBefore('\u0001') to k.substringAfter('\u0001')
+    }
+
     var showAllApps: Boolean
         get() = sp.getBoolean("showAllApps", false)
         set(v) = sp.edit().putBoolean("showAllApps", v).apply()

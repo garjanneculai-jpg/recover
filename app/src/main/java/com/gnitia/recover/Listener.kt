@@ -86,7 +86,7 @@ class Listener : NotificationListenerService() {
                 val sender = if (mine) "Tu" else m.person?.name?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: convo
                 current.add(Seen(m.timestamp, sender))
                 if (text.isEmpty() && m.dataUri == null) continue
-                save(db, prefs, pkg, convo, sender, text.ifEmpty { "📷 Fotografie" }, m.timestamp, group, mine, m.dataUri, null)
+                save(db, prefs, pkg, convo, sender, text.ifEmpty { "📷 Fotografie" }, m.timestamp, group, mine, m.dataUri, null, styled = true)
             }
             // Un mesaj care dispare din notificare (dar nu dintre cele vechi tăiate) = șters.
             val prev = lastSeen[sbn.key]
@@ -116,8 +116,10 @@ class Listener : NotificationListenerService() {
     }
 
     private fun save(db: Db, prefs: Prefs, pkg: String, convo: String, sender: String, text: String, ts: Long,
-                     group: Boolean, mine: Boolean, uri: Uri?, pic: Bitmap?) {
+                     group: Boolean, mine: Boolean, uri: Uri?, pic: Bitmap?, styled: Boolean = false) {
         if (Known.isNoise(text)) return
+        if (prefs.ignoreGroups && group) return
+        if (prefs.isExcluded(pkg, convo)) return
         if (Known.isDeletedNotice(text)) {
             // Același moment, alt text → acesta e mesajul care tocmai a fost șters.
             val same = db.byTs(pkg, convo, ts).filter { !it.deleted && !Known.isDeletedNotice(it.text) }
@@ -129,6 +131,17 @@ class Listener : NotificationListenerService() {
                 if (id > 0) Notifier.deleted(this, Msg(id, pkg, convo, sender, Db.UNKNOWN, ts, true, ts, null, group, mine))
             }
             return
+        }
+        // Același mesaj (aceeași oră exactă, același expeditor) cu alt text = mesaj modificat.
+        if (styled && uri == null && ts > 0) {
+            val old = db.byTs(pkg, convo, ts).firstOrNull {
+                it.sender == sender && !it.deleted && it.text != text && it.text != Db.UNKNOWN
+            }
+            if (old != null) {
+                db.edit(old.id, old.text, text)
+                if (prefs.notifyEdited && !old.mine) Notifier.edited(this, old, text)
+                return
+            }
         }
         val id = db.insert(pkg, convo, sender, text, ts, group, mine)
         if (id <= 0) return

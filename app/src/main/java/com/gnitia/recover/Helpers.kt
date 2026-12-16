@@ -4,7 +4,13 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.Build
+import android.os.CancellationSignal
+import androidx.core.content.ContextCompat
 import android.graphics.BitmapFactory
 import android.media.ThumbnailUtils
 import android.provider.MediaStore
@@ -100,13 +106,66 @@ object Files {
     }
 }
 
-/** Cod PIN la deschidere. */
+/** Cod PIN și/sau amprentă / față la deschidere. Deblocarea ține cât timp aplicația e folosită. */
 object Lock {
     @Volatile var unlocked = false
+    @Volatile private var lastSeen = 0L
+
+    /** De apelat în onPause: după 1 minut în fundal, aplicația se blochează din nou. */
+    fun touch() { lastSeen = System.currentTimeMillis() }
+
+    fun bioAvailable(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 28) return false
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bm = ctx.getSystemService(BiometricManager::class.java) ?: return false
+            return bm.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL) == BiometricManager.BIOMETRIC_SUCCESS
+        }
+        if (Build.VERSION.SDK_INT >= 29) {
+            @Suppress("DEPRECATION")
+            return ctx.getSystemService(BiometricManager::class.java)?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
+        }
+        return ctx.packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
+    }
 
     fun require(act: Activity, ui: Ui, then: () -> Unit) {
-        val pin = Prefs(act).pin
-        if (pin.isEmpty() || unlocked) { then(); return }
+        val p = Prefs(act)
+        if (unlocked && System.currentTimeMillis() - lastSeen > 60_000 && lastSeen > 0) unlocked = false
+        val bio = p.bio && bioAvailable(act)
+        if ((p.pin.isEmpty() && !bio) || unlocked) { then(); return }
+        if (bio) biometric(act, ui, p.pin, then) else pinDialog(act, ui, p.pin, then)
+    }
+
+    private fun ok(then: () -> Unit) { unlocked = true; lastSeen = 0; then() }
+
+    private fun biometric(act: Activity, ui: Ui, pin: String, then: () -> Unit) {
+        val exec = ContextCompat.getMainExecutor(act)
+        val b = BiometricPrompt.Builder(act)
+            .setTitle("Gnitia Recover")
+            .setSubtitle("Deblochează cu amprenta sau fața")
+        if (Build.VERSION.SDK_INT >= 30) {
+            b.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+        } else {
+            b.setNegativeButton(if (pin.isNotEmpty()) "Folosește codul PIN" else "Ieși", exec) { _, _ ->
+                if (pin.isNotEmpty()) pinDialog(act, ui, pin, then) else act.finish()
+            }
+        }
+        try {
+            b.build().authenticate(CancellationSignal(), exec, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult?) = ok(then)
+                override fun onAuthenticationError(code: Int, msg: CharSequence?) {
+                    if (code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED && Build.VERSION.SDK_INT < 30) return
+                    if (pin.isNotEmpty()) pinDialog(act, ui, pin, then) else act.finish()
+                }
+            })
+        } catch (_: Exception) {
+            if (pin.isNotEmpty()) pinDialog(act, ui, pin, then) else then()
+        }
+    }
+
+    private fun pinDialog(act: Activity, ui: Ui, pin: String, then: () -> Unit) {
+        if (act.isFinishing) return
         val f = ui.field("Cod PIN", type = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD)
         val box = LinearLayout(act).apply { setPadding(ui.dp(22), ui.dp(4), ui.dp(22), 0); addView(f) }
         AlertDialog.Builder(act)
@@ -114,7 +173,7 @@ object Lock {
             .setView(box)
             .setCancelable(false)
             .setPositiveButton("Deschide") { _, _ ->
-                if (f.text.toString() == pin) { unlocked = true; then() }
+                if (f.text.toString() == pin) ok(then)
                 else { Toast.makeText(act, "Cod greșit", Toast.LENGTH_SHORT).show(); act.finish() }
             }
             .setNegativeButton("Ieși") { _, _ -> act.finish() }

@@ -69,7 +69,7 @@ class ChatActivity : ComponentActivity() {
             addView(ui.pill("Șterse", G.RED, G.RED_SOFT) { onlyDeleted = !onlyDeleted; fill() }.apply {
                 layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = ui.dp(6) }
             })
-            addView(ui.pill("⤴", G.INK, G.SOFT) { export() })
+            addView(ui.pill("⋯", G.INK, G.SOFT) { menu() })
         })
         root.addView(View(this).apply { setBackgroundColor(G.LINE); layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, ui.dp(1)) })
 
@@ -86,10 +86,46 @@ class ChatActivity : ComponentActivity() {
         Lock.require(this, ui) { fill() }
     }
 
+    override fun onPause() {
+        super.onPause()
+        Player.stop()
+        Lock.touch()
+    }
+
+    private fun menu() {
+        AlertDialog.Builder(this).setTitle(convo)
+            .setItems(arrayOf("⤴  Exportă conversația", "🚫  Nu mai salva această conversație", "🗑  Șterge conversația din Gnitia Recover")) { _, w ->
+                when (w) {
+                    0 -> export()
+                    1 -> AlertDialog.Builder(this)
+                        .setMessage("Mesajele noi din „$convo” nu vor mai fi salvate. Poți anula oricând din Setări → Conversații excluse.")
+                        .setPositiveButton("Exclude și șterge tot") { _, _ ->
+                            Prefs(this).let { it.excluded = it.excluded + Prefs.key(pkg, convo) }
+                            Db.get(this).deleteConvo(pkg, convo); finish()
+                        }
+                        .setNeutralButton("Doar exclude") { _, _ ->
+                            Prefs(this).let { it.excluded = it.excluded + Prefs.key(pkg, convo) }
+                            Toast.makeText(this, "Conversația nu mai e salvată.", Toast.LENGTH_SHORT).show()
+                        }
+                        .setNegativeButton("Anulează", null).show()
+                    2 -> AlertDialog.Builder(this).setMessage("Ștergi conversația „$convo” din Gnitia Recover?")
+                        .setPositiveButton("Șterge") { _, _ -> Db.get(this).deleteConvo(pkg, convo); finish() }
+                        .setNegativeButton("Anulează", null).show()
+                }
+            }.show()
+    }
+
+    private val voiceRx = Regex("(🎤|voice message|mesaj vocal|message vocal|audio|🎙)", RegexOption.IGNORE_CASE)
+    private val playViews = HashMap<String, android.widget.TextView>()
+
     private val day = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("ro"))
 
     private fun fill() {
         list.removeAllViews()
+        playViews.clear()
+        Player.onTick = { path, pos, dur, playing ->
+            playViews[path]?.text = (if (playing) "⏸  " else "▶  ") + if (dur > 0) "${Player.fmt(pos)} / ${Player.fmt(dur)}" else "Ascultă"
+        }
         val msgs = Db.get(this).messages(pkg, convo).filter { !onlyDeleted || it.deleted }
         if (msgs.isEmpty()) list.addView(ui.text(if (onlyDeleted) "Niciun mesaj șters în această conversație." else "Conversație goală.",
             14f, 500, G.MUTE).apply { gravity = Gravity.CENTER; setPadding(0, ui.dp(40), 0, 0) })
@@ -129,9 +165,20 @@ class ChatActivity : ComponentActivity() {
             setOnClickListener { Files.open(this@ChatActivity, m.image, "image") }
         })
         b.addView(ui.text(m.text, 15f, 500, if (m.text == Db.UNKNOWN) G.MUTE else G.INK).apply { maxWidth = maxW })
-        b.addView(ui.text((if (m.deleted) "🗑 ȘTERS · " else "") + Fmt.hour(m.ts), 11f, 700, if (m.deleted) G.RED else G.MUTE).apply {
+        // Mesaj vocal: îl legăm de fișierul salvat în același moment.
+        if (m.text.length < 40 && voiceRx.containsMatchIn(m.text)) {
+            Db.get(this).voiceNear(pkg, m.ts)?.takeIf { File(it.path).exists() }?.let { v ->
+                val btn = ui.pill(if (Player.isPlaying(v.path)) "⏸  Ascultă" else "▶  Ascultă") { Player.toggle(this, v.path) }
+                    .apply { layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = ui.dp(6) } }
+                b.addView(btn)
+                playViews[v.path] = btn
+            }
+        }
+        val label = (if (m.deleted) "🗑 ȘTERS · " else "") + (if (m.edited) "✏️ modificat · " else "") + Fmt.hour(m.ts)
+        b.addView(ui.text(label, 11f, 700, if (m.deleted) G.RED else if (m.edited) G.BLUE else G.MUTE).apply {
             gravity = Gravity.END; setPadding(0, ui.dp(2), 0, 0)
         })
+        if (m.edited) b.setOnClickListener { history(m) }
         b.setOnLongClickListener {
             AlertDialog.Builder(this).setItems(arrayOf("Copiază textul", "Șterge din Gnitia Recover")) { _, w ->
                 if (w == 0) {
@@ -145,6 +192,17 @@ class ChatActivity : ComponentActivity() {
         return wrap
     }
 
+    private fun history(m: Msg) {
+        val f = SimpleDateFormat("d MMM, HH:mm", Locale("ro"))
+        val edits = Db.get(this).edits(m.id)
+        val txt = buildString {
+            edits.forEachIndexed { i, e -> append("${i + 1}. ${e.text}\n    (înlocuit ${f.format(Date(e.at))})\n\n") }
+            append("Acum: ${m.text}")
+        }
+        AlertDialog.Builder(this).setTitle("✏️ Istoricul mesajului").setMessage(txt)
+            .setPositiveButton("OK", null).show()
+    }
+
     private fun export() {
         val f = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale("ro"))
         val txt = buildString {
@@ -152,6 +210,7 @@ class ChatActivity : ComponentActivity() {
             Db.get(this@ChatActivity).messages(pkg, convo, 100_000).forEach {
                 append("[${f.format(Date(it.ts))}] ${it.sender}: ${it.text}")
                 if (it.deleted) append("  (ȘTERS)")
+                if (it.edited) append("  (MODIFICAT)")
                 append('\n')
             }
         }

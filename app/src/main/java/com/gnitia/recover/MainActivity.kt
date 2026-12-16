@@ -45,6 +45,25 @@ class MainActivity : ComponentActivity() {
     private var mediaKind: String? = null
     private var query = ""
     private var ready = false
+    private var showEdited = false
+    /** Butoanele ▶ și timpul fiecărui fișier audio vizibil. */
+    private val playViews = HashMap<String, Pair<android.widget.TextView, android.widget.TextView>>()
+
+    private val saveZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) longTask("Se salvează copia…", { "Copie salvată (${Backup.export(this, uri)} fișiere)." })
+    }
+    private val openZip = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) longTask("Se restaurează…", { "Restaurat: ${Backup.restore(this, uri)} fișiere." })
+    }
+
+    /** Lucru lung în fundal, cu o fereastră „Așteaptă…”. */
+    private fun longTask(label: String, work: () -> String) {
+        val d = AlertDialog.Builder(this).setMessage(label).setCancelable(false).show()
+        thread {
+            val msg = try { work() } catch (e: Throwable) { "Eroare: ${e.message}" }
+            runOnUiThread { d.dismiss(); toast(msg); refresh() }
+        }
+    }
 
     private val askNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -76,6 +95,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasExtra("tab")) { tab = intent.getIntExtra("tab", 0); refresh() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        Player.stop()
+        Lock.touch()
     }
 
     override fun onResume() {
@@ -143,6 +168,13 @@ class MainActivity : ComponentActivity() {
 
     private fun refresh() {
         if (!ready) return
+        playViews.clear()
+        Player.onTick = { path, pos, dur, playing ->
+            playViews[path]?.let { (btn, time) ->
+                btn.text = if (playing) "⏸" else "▶"
+                time.text = if (dur > 0) "${Player.fmt(pos)} / ${Player.fmt(dur)}" else time.tag as? String ?: ""
+            }
+        }
         refreshHero()
         refreshTabs()
         body.removeAllViews()
@@ -262,6 +294,16 @@ class MainActivity : ComponentActivity() {
     // ---------------- Șterse ----------------
 
     private fun deletedTab() {
+        body.addView(ui.row().apply {
+            setPadding(0, ui.dp(12), 0, 0)
+            listOf(false to "🗑  Șterse", true to "✏️  Modificate").forEachIndexed { i, (e, n) ->
+                val sel = e == showEdited
+                addView(ui.pill(n, if (sel) Color.WHITE else G.INK, if (sel) G.BLUE else Color.WHITE) { showEdited = e; refresh() }.apply {
+                    layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { if (i > 0) marginStart = ui.dp(6) }
+                })
+            }
+        })
+        if (showEdited) { editedTab(); return }
         val list = Db.get(this).deleted()
         if (list.isEmpty()) {
             empty("🗑", "Niciun mesaj șters încă",
@@ -270,6 +312,50 @@ class MainActivity : ComponentActivity() {
         }
         body.addView(ui.section("Mesaje șterse recuperate"))
         list.forEach { m -> body.addView(deletedCard(m)) }
+    }
+
+    private fun editedTab() {
+        val db = Db.get(this)
+        val list = db.edited()
+        if (list.isEmpty()) {
+            empty("✏️", "Niciun mesaj modificat încă",
+                "Când cineva modifică un mesaj pe WhatsApp, vei vedea aici textul de dinainte.")
+            return
+        }
+        body.addView(ui.section("Mesaje modificate"))
+        list.forEach { m ->
+            val edits = db.edits(m.id)
+            body.addView(ui.card().apply {
+                (layoutParams as LinearLayout.LayoutParams).bottomMargin = ui.dp(10)
+                addView(ui.row().apply {
+                    addView(appIcon(m.pkg, 36))
+                    addView(ui.col().apply {
+                        layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
+                        addView(ui.text(if (m.group && m.sender != m.convo) "${m.sender} · ${m.convo}" else m.sender, 15f, 800))
+                        addView(ui.text("${Apps.label(this@MainActivity, m.pkg)} · trimis ${Fmt.time(m.ts)}", 12f, 600, G.MUTE))
+                    })
+                })
+                edits.forEach { e ->
+                    addView(ui.text(e.text, 14f, 500, G.MUTE).apply {
+                        paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                        background = ui.round(G.SOFT, 14)
+                        setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+                        setTextIsSelectable(true)
+                        layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(8) }
+                    })
+                }
+                addView(ui.text(m.text, 15f, 600).apply {
+                    background = ui.round(G.BLUE_SOFT, 14)
+                    setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8))
+                    setTextIsSelectable(true)
+                    layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = ui.dp(6) }
+                })
+                addView(ui.text("✏️ modificat ${Fmt.time(edits.lastOrNull()?.at ?: m.ts)}", 12f, 700, G.BLUE)
+                    .apply { setPadding(0, ui.dp(8), 0, 0) })
+                isClickable = true
+                setOnClickListener { startActivity(ChatActivity.intent(this@MainActivity, m.pkg, m.convo)) }
+            })
+        }
     }
 
     private fun deletedCard(m: Msg) = ui.card().apply {
@@ -412,14 +498,24 @@ class MainActivity : ComponentActivity() {
                     setPadding(0, ui.dp(10), 0, ui.dp(10))
                     addView(ui.badge(when (m.kind) { "voice" -> "🎤"; "audio" -> "🎵"; else -> "📄" },
                         if (m.deleted) G.RED_SOFT else G.BLUE_SOFT, 38))
+                    val audio = m.kind == "voice" || m.kind == "audio"
+                    val info = "${Apps.label(this@MainActivity, m.pkg)} · ${Fmt.time(m.ts)} · ${Fmt.size(m.size)}" +
+                        if (m.deleted) " · ȘTERS" else ""
+                    val sub = ui.text(info, 12f, 600, if (m.deleted) G.RED else G.MUTE).apply { tag = info }
                     addView(ui.col().apply {
                         layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
                         addView(ui.text(m.name, 14f, 700).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.MIDDLE })
-                        addView(ui.text("${Apps.label(this@MainActivity, m.pkg)} · ${Fmt.time(m.ts)} · ${Fmt.size(m.size)}" +
-                            if (m.deleted) " · ȘTERS" else "", 12f, 600, if (m.deleted) G.RED else G.MUTE))
+                        addView(sub)
                     })
+                    if (audio) {
+                        val btn = ui.pill(if (Player.isPlaying(m.path)) "⏸" else "▶") { Player.toggle(this@MainActivity, m.path) }
+                        addView(btn)
+                        playViews[m.path] = btn to sub
+                    }
                     isClickable = true
-                    setOnClickListener { Files.open(this@MainActivity, m.path, m.kind) }
+                    setOnClickListener {
+                        if (audio) Player.toggle(this@MainActivity, m.path) else Files.open(this@MainActivity, m.path, m.kind)
+                    }
                     setOnLongClickListener { mediaMenu(m); true }
                 })
             }
@@ -527,6 +623,12 @@ class MainActivity : ComponentActivity() {
             prefs.notifyDeleted = it
             if (it && Build.VERSION.SDK_INT >= 33) askNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         })
+        opt.addView(toggleRow("Anunță-mă când cineva modifică un mesaj", "Vezi textul de dinainte", prefs.notifyEdited) {
+            prefs.notifyEdited = it
+        })
+        opt.addView(toggleRow("Ignoră grupurile", "Nu salva mesajele din conversațiile de grup", prefs.ignoreGroups) {
+            prefs.ignoreGroups = it
+        })
         opt.addView(toggleRow("Salvează poze, video și vocale", "WhatsApp, WhatsApp Business, Telegram, Viber", prefs.saveMedia) {
             prefs.saveMedia = it
             if (it && !MediaWatch.hasAccess(this)) askFiles()
@@ -543,8 +645,47 @@ class MainActivity : ComponentActivity() {
         })
         body.addView(opt)
 
+        if (prefs.excluded.isNotEmpty()) {
+            body.addView(ui.section("Conversații excluse"))
+            val ex = ui.card().apply { setPadding(ui.dp(14), ui.dp(4), ui.dp(14), ui.dp(4)) }
+            prefs.excluded.sorted().forEachIndexed { i, k ->
+                val (pkg, convo) = Prefs.split(k)
+                if (i > 0) ex.addView(ui.divider().apply { (layoutParams as LinearLayout.LayoutParams).apply { topMargin = 0; bottomMargin = 0 } })
+                ex.addView(ui.row().apply {
+                    setPadding(0, ui.dp(10), 0, ui.dp(10))
+                    addView(appIcon(pkg, 32))
+                    addView(ui.text(convo, 14f, 700).apply { layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f) })
+                    addView(ui.pill("Scoate", G.INK, G.SOFT) { prefs.excluded = prefs.excluded - k; refresh() })
+                })
+            }
+            body.addView(ex)
+        }
+
+        body.addView(ui.section("Copie de siguranță"))
+        val bk = ui.card()
+        bk.addView(ui.text("Salvează toate mesajele și fișierele într-un .zip (de exemplu în Google Drive), ca să le poți pune pe un telefon nou.",
+            13f, 500, G.MUTE))
+        bk.addView(ui.button("💾  Salvează o copie") {
+            val d = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            saveZip.launch("GnitiaRecover-$d.zip")
+        })
+        bk.addView(ui.button("📂  Restaurează o copie", primary = false) {
+            AlertDialog.Builder(this).setMessage("Restaurarea înlocuiește tot ce e salvat acum cu conținutul copiei. Continui?")
+                .setPositiveButton("Alege fișierul") { _, _ -> openZip.launch(arrayOf("application/zip", "application/octet-stream")) }
+                .setNegativeButton("Anulează", null).show()
+        })
+        body.addView(bk)
+
         body.addView(ui.section("Siguranță"))
         val sec = ui.card()
+        if (Lock.bioAvailable(this)) {
+            sec.addView(toggleRow("Deblocare cu amprenta / fața", null, prefs.bio) {
+                if (it && Build.VERSION.SDK_INT < 30 && prefs.pin.isEmpty()) {
+                    toast("Pune mai întâi un cod PIN (folosit dacă amprenta nu merge).")
+                } else { prefs.bio = it; Lock.unlocked = true }
+            })
+            sec.addView(ui.space(8))
+        }
         sec.addView(ui.text(if (prefs.pin.isEmpty()) "Oricine îți ia telefonul poate deschide aplicația." else "🔒 Aplicația cere codul PIN la deschidere.",
             14f, 600, G.MUTE))
         sec.addView(ui.button(if (prefs.pin.isEmpty()) "Pune un cod PIN" else "Scoate codul PIN", primary = prefs.pin.isEmpty()) {
