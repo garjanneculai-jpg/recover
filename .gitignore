@@ -7,3 +7,4 @@ local.properties
 # Chei de semnare: niciodată în depozit
 *.jks
 *.keystore
+.kotlin/
